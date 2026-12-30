@@ -1,0 +1,97 @@
+<!doctype html><html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>こみちライフ｜本編の引っ越し準備</title>
+<style>body{margin:0;background:#fbf6e9;color:#53392d;font:16px/1.75 system-ui}main{max-width:30em;margin:7vh auto;padding:1.4em}h1{font-size:1.45em}small{color:#795442}button,a{display:block;padding:14px;border-radius:14px;border:0;background:#566644;color:white;text-align:center;font:inherit;text-decoration:none;width:100%;box-sizing:border-box}button:disabled{opacity:.6}a[hidden]{display:none}p{white-space:pre-line}</style>
+<main><small>こみちライフ　／　旧本編</small><h1>画像と街を一緒に保存</h1>
+<p>本編を遊んだ端末とブラウザで開いてください。先に本編を保存し、ゲームのタブを閉じてください。</p>
+<p>保存済みの街と画像を端末内でまとめます。元の街は変更しません。ファイルには住人の情報と画像が入るため、非公開で保管してください。</p>
+<button id="prepare">保存内容を確認する</button><p id="summary" role="status"></p><a hidden id="file">画像込みのJSONを保存</a></main>
+<script>
+'use strict';
+// Keep imported images separate from the current and previous game until commit.
+let imageScope='',importBusy=false;
+function scopeOf(data){
+ const s=data.imageScope||'';
+ if(typeof s!=='string'||(s&&!/^set-[a-z0-9-]+:$/.test(s)))throw Error('scope');
+ return s
+}
+function photos(data){return data.residents||data.chars}
+function validateImages(d){
+ const rows=d.roomImages??[],seen=new Set();
+ if(!Array.isArray(rows))throw Error('room-data');
+ for(const row of rows){
+  const {home,variant,image}=row;
+  if(typeof home!=='string'||!Object.hasOwn(d.furnitureWorld?.homes||{},home)||typeof variant!=='string'||!(/^(normal|sleep|empty|combo:(awake|sleep|away)(\/(awake|sleep|away))*|hobby:[^\s]+)$/.test(variant)))throw Error('room-key');
+  const key=home+':'+variant;
+  if(seen.has(key))throw Error('duplicate-room');seen.add(key);
+  validatePhoto(image)
+ }
+ for(const p of photos(d))for(const field of ['avatarImage','standingImage'])if(p[field])validatePhoto(p[field])
+}
+function validatePhoto(v){
+ if(typeof v!=='string'||!/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(v))throw Error('image')
+}
+function readImages(db,prefix,all=false){
+ return new Promise((ok,no)=>{
+  const tx=db.transaction('images','readonly'),out=new Map();
+  const cursor=tx.objectStore('images').openCursor();
+  cursor.onsuccess=()=>{let c=cursor.result;if(!c)return;
+   if(typeof c.key==='string'&&c.key.startsWith(prefix)){
+    const key=c.key.slice(prefix.length);
+    if(key.startsWith('room:')||(all&&/^(avatar|standing):/.test(key)))out.set(key,c.value)
+   }
+   c.continue()
+  };
+  tx.oncomplete=()=>ok(out);tx.onabort=()=>no(Error('画像の読み込みに失敗しました。'))
+ })
+}
+async function portable(raw,db){
+ const d=JSON.parse(raw),images=await readImages(db,scopeOf(d),true);
+ delete d.imageScope;
+ for(const p of photos(d)){
+  for(const type of ['avatar','standing']){
+   if(p[type+'Stored']&&!p[type+'Image'])p[type+'Image']=images.get(type+':'+p.id);
+   if(p[type+'Image'])delete p[type+'Stored']
+  }
+ }
+ checkPortable(d);
+ d.roomImages=[];
+ for(const home of Object.keys(d.furnitureWorld?.homes||{})){
+  const prefix='room:'+home+':';
+  for(const [k,image] of images)if(k.startsWith(prefix))d.roomImages.push({home,variant:k.slice(prefix.length),image})
+ }
+ validateImages(d);
+ const json=JSON.stringify(d);
+ if(new Blob([json]).size>32*1024*1024)throw Error('画像込みで32MBを超えています。');
+ return json
+}
+
+function checkPortable(data){
+ if((data.residents||data.chars).some(r=>(r.avatarStored&&!r.avatarImage)||(r.standingStored&&!r.standingImage)))throw Error('missing-image')
+}
+
+function openOld(){
+ return new Promise((ok,no)=>{
+  const r=indexedDB.open('komichi-life-images');
+  r.onupgradeneeded=()=>r.transaction.abort();
+  r.onerror=r.onblocked=()=>no(Error('本編の画像保存先が開けません。元のブラウザで確認してください。'));
+  r.onsuccess=()=>ok(r.result)
+ })
+}
+const button=document.querySelector('#prepare'),note=document.querySelector('#summary'),file=document.querySelector('#file');
+button.onclick=async()=>{
+ button.disabled=true;file.hidden=true;if(file.href)URL.revokeObjectURL(file.href);
+ note.textContent='画像を確認しています…';let db;
+ try{
+  const raw=localStorage.getItem('komichi-life-save-v1');
+  if(!raw)throw Error('このブラウザに旧本編の保存データがありません。');
+  db=await openOld();
+  const json=await portable(raw,db),d=JSON.parse(json),people=photos(d);
+  if(raw!==localStorage.getItem('komichi-life-save-v1'))throw Error('街が更新されました。本編を閉じてから再確認してください。');
+  note.textContent='住人 '+people.length+'人 ／ アイコン '+people.filter(p=>p.avatarImage).length+'枚 ／ 立ち絵 '+people.filter(p=>p.standingImage).length+'枚 ／ 部屋絵 '+d.roomImages.length+'枚';
+  file.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));file.download='komichi-life-original-'+Date.now()+'.json';file.hidden=false
+ }catch(e){note.textContent=/[ぁ-ん]/.test(e.message)?e.message:'画像またはセーブを確認できません。元データはそのままです。'}
+ finally{db?.close();button.disabled=false}
+};
+</script></html>

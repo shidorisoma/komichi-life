@@ -16,7 +16,7 @@ function importSummary(checked){
  for(const p of rs)rows.push(String(p.name||'住人').slice(0,32)+'　'+(Number.isFinite(p.money)?p.money.toLocaleString('ja-JP')+'円':'所持金未設定'));
  rows.push('関係 '+Object.keys(d.relationships||{}).length+'組 ／ ログ '+(d.diary?.length||0)+'件 ／ 思い出 '+(d.memories?.length||0)+'件');
  if(d.townLayoutRevision!==301)rows.push('屋外の座標は新しい街に合わせます。散歩や着席は再開時に選び直します。');
- rows.push('復元すると試験版の街を置き換えます。部屋の画像は移行対象外です。');
+ rows.push('復元すると試験版の街を置き換えます。旧版のファイルには部屋絵が含まれない場合があります。');
  return rows.join('\n')
 }
 function checkPortable(data){

@@ -127,6 +127,91 @@ function drawDoorNumbers(scale){
 }
 
 // Rebuild only routes whose destinations changed with the map.
+// Keep imported images separate from the current and previous game until commit.
+let imageScope='',importBusy=false;
+function scopeOf(data){
+ const s=data.imageScope||'';
+ if(typeof s!=='string'||(s&&!/^set-[a-z0-9-]+:$/.test(s)))throw Error('scope');
+ return s
+}
+function photos(data){return data.residents||data.chars}
+function validateImages(d){
+ const rows=d.roomImages??[],seen=new Set();
+ if(!Array.isArray(rows))throw Error('room-data');
+ for(const row of rows){
+  const {home,variant,image}=row;
+  if(typeof home!=='string'||!Object.hasOwn(d.furnitureWorld?.homes||{},home)||typeof variant!=='string'||!(/^(normal|sleep|empty|combo:(awake|sleep|away)(\/(awake|sleep|away))*|hobby:[^\s]+)$/.test(variant)))throw Error('room-key');
+  const key=home+':'+variant;
+  if(seen.has(key))throw Error('duplicate-room');seen.add(key);
+  validatePhoto(image)
+ }
+ for(const p of photos(d))for(const field of ['avatarImage','standingImage'])if(p[field])validatePhoto(p[field])
+}
+function validatePhoto(v){
+ if(typeof v!=='string'||!/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(v))throw Error('image')
+}
+function imageDb(){
+ if(!AVATAR_IDB.ready)throw Error('画像の保存先を開けません。再読み込みしてからお試しください。');
+ return AVATAR_IDB.db
+}
+function readImages(db,prefix,all=false){
+ return new Promise((ok,no)=>{
+  const tx=db.transaction('images','readonly'),out=new Map();
+  const cursor=tx.objectStore('images').openCursor();
+  cursor.onsuccess=()=>{let c=cursor.result;if(!c)return;
+   if(typeof c.key==='string'&&c.key.startsWith(prefix)){
+    const key=c.key.slice(prefix.length);
+    if(key.startsWith('room:')||(all&&/^(avatar|standing):/.test(key)))out.set(key,c.value)
+   }
+   c.continue()
+  };
+  tx.oncomplete=()=>ok(out);tx.onabort=()=>no(Error('画像の読み込みに失敗しました。'))
+ })
+}
+async function portable(raw,db=imageDb()){
+ const d=JSON.parse(raw),images=await readImages(db,scopeOf(d),true);
+ delete d.imageScope;
+ for(const p of photos(d)){
+  for(const type of ['avatar','standing']){
+   if(p[type+'Stored']&&!p[type+'Image'])p[type+'Image']=images.get(type+':'+p.id);
+   if(p[type+'Image'])delete p[type+'Stored']
+  }
+ }
+ checkPortable(d);
+ d.roomImages=[];
+ for(const home of Object.keys(d.furnitureWorld?.homes||{})){
+  const prefix='room:'+home+':';
+  for(const [k,image] of images)if(k.startsWith(prefix))d.roomImages.push({home,variant:k.slice(prefix.length),image})
+ }
+ validateImages(d);
+ const json=JSON.stringify(d);
+ if(new Blob([json]).size>32*1024*1024)throw Error('画像込みで32MBを超えています。');
+ return json
+}
+async function restoreImages(raw){
+ const d=validateSaveImport(raw).data,db=imageDb();
+ if(importBusy||foreignSave||replaying)throw Error('busy');
+ const scope='set-'+crypto.randomUUID()+':',items=[];
+ for(const r of d.roomImages||[])items.push(['room:'+r.home+':'+r.variant,r.image]);
+ delete d.roomImages;d.imageScope=scope;
+ for(const p of photos(d))for(const t of ['avatar','standing']){
+  const field=t+'Image';
+  if(!p[field])continue;
+  items.push([t+':'+p.id,p[field]]);p[field]='';p[t+'Stored']=true
+ }
+ importBusy=true;
+ try{
+  for(const [,v] of items){const img=new Image();img.src=v;try{await img.decode()}catch{throw Error('decode')}}
+  await new Promise((ok,no)=>{
+   const tx=db.transaction('images','readwrite'),store=tx.objectStore('images');
+   tx.oncomplete=()=>ok();tx.onabort=()=>no(Error('quota'));
+   try{for(const [k,v] of items)store.put(v,scope+k)}catch(err){tx.abort();no(err)}
+  });
+  if(foreignSave||replaying)throw Error('busy');
+  commitSaveImport(JSON.stringify(d),true)
+ }finally{importBusy=false}
+}
+
 function migrateShift(p,i){
  const start=xy(272+32*(i%10),384);
  const destination=({home:()=>homeEntrance(homes[householdForResident(p).homeId]),workExit:()=>TOWN_EXIT_WAYPOINTS[3],workEnter:()=>TOWN_EXIT_WAYPOINTS[0],work:()=>spot(locs[p.workFacilityId]??16),workInside:()=>spot(locs[p.workFacilityId]??16)})[p.action];
@@ -144,8 +229,8 @@ function importSummary(checked){
  for(const p of rs)rows.push(String(p.name||'住人').slice(0,32)+'　'+(Number.isFinite(p.money)?p.money.toLocaleString('ja-JP')+'円':'所持金未設定'));
  rows.push('関係 '+Object.keys(d.relationships||{}).length+'組 ／ ログ '+(d.diary?.length||0)+'件 ／ 思い出 '+(d.memories?.length||0)+'件');
  if(d.townLayoutRevision!==301)rows.push('屋外の座標は新しい街に合わせます。散歩や着席は再開時に選び直します。');
- rows.push('復元すると試験版の街を置き換えます。部屋の画像は移行対象外です。');
- return rows.join('\n')
+ rows.push('復元すると試験版の街を置き換えます。旧版のファイルには部屋絵が含まれない場合があります。');
+ rows.splice(1,0,'アイコン '+rs.filter(p=>p.avatarImage).length+'枚 ／ 立ち絵 '+rs.filter(p=>p.standingImage).length+'枚 ／ 部屋絵 '+(d.roomImages?.length||0)+'枚');return rows.join('\n')
 }
 function checkPortable(data){
  if((data.residents||data.chars).some(r=>(r.avatarStored&&!r.avatarImage)||(r.standingStored&&!r.standingImage)))throw Error('missing-image')
@@ -1009,7 +1094,7 @@ function parseSaveData(raw){
  return data;
 }
 function serializeCurrentSave(embedAvatars=false){
- const data={version:5,stampEpoch:'calendar',furnitureWorld:{homes,households,rooms,furniture},savedAt:Date.now(),clock:{hour,minute,day,calendarDay},weather:{type:weatherType,day:weatherDay},bond:{affection:bond.affection,trust:bond.trust,intimacy:bond.intimacy},relationships,lastSocialPairId,sameSocialPairCount,diary:diary.slice(0,400),memories:memories.slice(0,100),unlockedEvents,sharedGoal,goalTicks,sharedGoalPairId,sharedGoalStartStamp,sharedGoalKind,lastRoutine,lastRecoveryStamp,lastBondStamp,selected,paused,speedMul,view:peekCamera||{zoom,panX,panY},townLayoutRevision:TOWN_LAYOUT_REVISION,residents:chars.map(p=>{const {passing,passingCooldown,trafficWait,...saved}=p;return {...saved,profile:{...p.profile},needs:{...p.needs}}})};
+ const data={version:5,imageScope,stampEpoch:'calendar',furnitureWorld:{homes,households,rooms,furniture},savedAt:Date.now(),clock:{hour,minute,day,calendarDay},weather:{type:weatherType,day:weatherDay},bond:{affection:bond.affection,trust:bond.trust,intimacy:bond.intimacy},relationships,lastSocialPairId,sameSocialPairCount,diary:diary.slice(0,400),memories:memories.slice(0,100),unlockedEvents,sharedGoal,goalTicks,sharedGoalPairId,sharedGoalStartStamp,sharedGoalKind,lastRoutine,lastRecoveryStamp,lastBondStamp,selected,paused,speedMul,view:peekCamera||{zoom,panX,panY},townLayoutRevision:TOWN_LAYOUT_REVISION,residents:chars.map(p=>{const {passing,passingCooldown,trafficWait,...saved}=p;return {...saved,profile:{...p.profile},needs:{...p.needs}}})};
  if(!embedAvatars&&AVATAR_IDB.ready)data.residents.forEach(r=>{
   if(r.avatarImage&&AVATAR_SYNCED[r.id]===r.avatarImage){r.avatarStored=true;r.avatarImage=''}
   else if(r.avatarImage)delete r.avatarStored;
@@ -1049,15 +1134,15 @@ function backupSaveText(source='current'){
 function validateSaveImport(raw){
  if(typeof raw!=='string'||raw.length>32*1024*1024)throw Error('ファイルが大きすぎます。');
  const data=parseSaveData(raw.replace(/^\uFEFF/,''));
- checkPortable(data);return {data,raw:JSON.stringify(data),residents:(data.residents||data.chars).length,homes:Object.keys(data.furnitureWorld?.homes||{}).length};
+ delete data.imageScope;checkPortable(data);validateImages(data);return {data,raw:JSON.stringify(data),residents:(data.residents||data.chars).length,homes:Object.keys(data.furnitureWorld?.homes||{}).length};
 }
-function commitSaveImport(raw){
- const candidate=validateSaveImport(raw);
+function commitSaveImport(raw,staged=false){
+ const candidate=staged?{raw}:validateSaveImport(raw);
  // Capture the latest state at the moment of restoration, including changes
  // made while the file preview was open. Never replace protected original data.
  if(replaying||foreignSave)throw Error('busy');
- const previous=saveWritesBlocked?localStorage.getItem(SAVE_KEY):serializeCurrentSave(true);
- if(previous&&!saveWritesBlocked)checkPortable(JSON.parse(previous));
+ const previous=saveWritesBlocked?localStorage.getItem(SAVE_KEY):serializeCurrentSave(!staged);
+ if(previous&&!saveWritesBlocked&&!staged)checkPortable(JSON.parse(previous));
  if(previous)localStorage.setItem(SAVE_BEFORE_IMPORT_KEY,previous);
  localStorage.setItem(SAVE_KEY,candidate.raw);
  saveWritesBlocked=true;showSaveWarning('復元データを保存しました。再読み込みして街を開き直します。');
@@ -1066,7 +1151,7 @@ function commitSaveImport(raw){
 async function downloadSave(source){
  try{
   let text=backupSaveText(source);
-  text=await rehydrateAvatarText(text);
+  text=await portable(text);
   let parsed;try{parsed=JSON.parse(text)}catch{}
   if(parsed&&Array.isArray(parsed.residents||parsed.chars)){
    try{checkPortable(parsed)}catch{throw Error('画像をまだ読み込めません。元の端末で住人画像を確認してください。')}
@@ -1076,7 +1161,7 @@ async function downloadSave(source){
  }catch(error){showSaveWarning('書き出せませんでした。'+error.message)}
 }function renderSavePanel(){
  const body=document.getElementById('panelBody');document.getElementById('panelTitle').textContent='試験版の保存・復旧';
- body.innerHTML='<button class="relationBack" id="savePanelBack" aria-label="住人一覧へ戻る">‹</button><p class="subtle">試験版専用です。本編からは「現在の街を書き出す」で保存したJSONを選んでください。試験版のファイルは本編に戻さないでください。</p><button class="actionBtn" id="exportCurrentSave">現在の街を書き出す</button><button class="actionBtn" id="exportStoredSave">保存済みデータを書き出す</button><button class="actionBtn" id="exportBackupSave">予備データを書き出す</button><button class="actionBtn" id="exportBeforeImportSave">前回の復元前データを書き出す</button><div class="metricTitle">ファイルから復元</div><label class="subtle" for="importSaveFile">バックアップ（JSON）を選ぶ</label><input id="importSaveFile" type="file" accept=".json,application/json" style="width:100%;margin:10px 0"><div class="subtle" id="importSavePreview" role="status">ファイルを選ぶと内容を確認できます。復元すると現在の街を置き換えます。復元前の街も端末内に保管します。</div><button class="actionBtn" id="applySaveImport" disabled>この内容で復元して再読み込み</button>';
+ body.innerHTML='<button class="relationBack" id="savePanelBack" aria-label="住人一覧へ戻る">‹</button><p class="subtle">試験版の書き出しには部屋絵も含まれます（上限32MB）。旧本編の通常JSONには部屋絵が含まれません。本編からは「現在の街を書き出す」で保存したJSONを選んでください。試験版のファイルは本編に戻さないでください。</p><button class="actionBtn" id="exportCurrentSave">現在の街を画像込みで書き出す</button><button class="actionBtn" id="exportStoredSave">保存済みデータを書き出す</button><button class="actionBtn" id="exportBackupSave">予備データを書き出す</button><button class="actionBtn" id="exportBeforeImportSave">前回の復元前データを書き出す</button><div class="metricTitle">ファイルから復元</div><label class="subtle" for="importSaveFile">バックアップ（JSON）を選ぶ</label><input id="importSaveFile" type="file" accept=".json,application/json" style="width:100%;margin:10px 0"><div class="subtle" id="importSavePreview" role="status">ファイルを選ぶと内容を確認できます。復元すると現在の街を置き換えます。復元前の街も端末内に保管します。</div><button class="actionBtn" id="applySaveImport" disabled>この内容で復元して再読み込み</button>';
  document.getElementById('savePanelBack').onclick=renderResidentManager;
  document.getElementById('exportCurrentSave').disabled=saveWritesBlocked;
  for(const [id,source] of [['exportCurrentSave','current'],['exportStoredSave','stored'],['exportBackupSave','backup'],['exportBeforeImportSave','beforeImport']])document.getElementById(id).onclick=()=>downloadSave(source);
@@ -1089,10 +1174,11 @@ async function downloadSave(source){
   try{const checked=validateSaveImport(await file.text());if(token!==selection)return;candidate=checked;preview.style.whiteSpace='pre-line';preview.textContent=importSummary(checked);apply.disabled=false}
   catch(err){if(token===selection)preview.textContent=err.message==='missing-image'?'画像本体が含まれていません。元の街で画像を表示してから書き出してください。':'読み込めませんでした。対応するバックアップファイルを選んでください。現在の街は変更していません。'}
  };
- apply.onclick=()=>{
+ apply.onclick=async()=>{
   if(!candidate||apply.disabled)return;
-  try{commitSaveImport(candidate.raw);apply.disabled=true}
-  catch(err){preview.textContent=err.message==='busy'?'別画面での変更または留守進行を検出しました。再読み込みしてください。':err.message==='missing-image'?'現在の街の画像の読み込みを待ってください。':'復元データを保存できませんでした。端末の空き容量やブラウザの保存設定を確認してください。';apply.disabled=false;return}
+  apply.disabled=true;input.disabled=true;preview.textContent='画像を確認しています…';
+  try{await restoreImages(candidate.raw)}
+  catch(err){input.disabled=false;preview.textContent=err.message==='decode'?'開けない画像が含まれています。現在の街は変更していません。':err.message==='busy'?'別画面での変更または留守進行を検出しました。再読み込みしてください。':err.message==='missing-image'?'現在の街の画像の読み込みを待ってください。':'復元データを保存できませんでした。端末の空き容量やブラウザの保存設定を確認してください。';apply.disabled=false;return}
   try{window.location.reload()}catch{preview.textContent='復元データは保存済みです。画面を更新して街を開き直してください。'}
  };
 }
@@ -1111,7 +1197,7 @@ function loadGame(){
    if(!data){if(raw||backup){saveWritesBlocked=true;showSaveWarning('保存データを読み込めませんでした。元データを保護するため自動保存を停止しています。')}return false}
    showSaveToast('予備データから復旧しました');
   }
-  loadedSaveData=data;previousTownRevision=data.townLayoutRevision||0;lastSocialPairId=typeof data.lastSocialPairId==='string'?data.lastSocialPairId:'';sameSocialPairCount=Number.isFinite(data.sameSocialPairCount)?Math.max(0,data.sameSocialPairCount):0;
+  imageScope=scopeOf(data);loadedSaveData=data;previousTownRevision=data.townLayoutRevision||0;lastSocialPairId=typeof data.lastSocialPairId==='string'?data.lastSocialPairId:'';sameSocialPairCount=Number.isFinite(data.sameSocialPairCount)?Math.max(0,data.sameSocialPairCount):0;
   if(data.clock){const bounded=(v,min,max,fallback)=>Number.isFinite(v)?Math.max(min,Math.min(max,Math.floor(v))):fallback;hour=bounded(data.clock.hour,0,23,hour);minute=bounded(data.clock.minute,0,59,minute);day=bounded(data.clock.day,1,7,day);calendarDay=bounded(data.clock.calendarDay,0,Number.MAX_SAFE_INTEGER,calendarDay)}if(data.weather&&['sunny','cloudy','rainy'].includes(data.weather.type)){weatherType=data.weather.type;weatherDay=Number.isFinite(data.weather.day)?data.weather.day:calendarDay}
   
   if(data.bond)Object.keys(bond).forEach(k=>{if(Number.isFinite(data.bond[k]))bond[k]=Math.max(0,Math.min(100,data.bond[k]))});
@@ -2143,7 +2229,7 @@ function drawHomeFurniture(homeId){
 // ある場合はコード描画の室内の代わりに表示する。画像はIndexedDBに置き、セーブ書き出しには含めない。
 const ROOM_IMAGE_DATA={};
 let homeSheetTab='diary',homeMemoOpen=false;
-function roomImageKey(homeId,variant){return 'room:'+homeId+':'+variant}
+function roomImageKey(homeId,variant){return imageScope+'room:'+homeId+':'+variant}
 async function loadRoomImages(homeId){
  if(ROOM_IMAGE_DATA[homeId]!==undefined||!AVATAR_IDB.ready)return;
  ROOM_IMAGE_DATA[homeId]={};
@@ -2390,7 +2476,7 @@ const AVATAR_IMAGES={};
 // 環境では従来どおりセーブ内に埋め込む（データの唯一のコピーを消さないため、
 // 同期が確認できた画像だけをセーブから外す）。
 const AVATAR_IDB={db:null,ready:false},AVATAR_SYNCED={},STANDING_SYNCED={};
-function avatarStoreKey(id){return 'avatar:'+id}
+function avatarStoreKey(id){return imageScope+'avatar:'+id}
 function avatarIdbOpen(){
  if(typeof indexedDB==='undefined')return;
  try{
@@ -2408,10 +2494,10 @@ function avatarIdbGet(key){
 }
 function syncImageToIdb(p,field,prefix,synced){
  try{
-  const store=AVATAR_IDB.db.transaction('images','readwrite').objectStore('images'),key=prefix+p.id;
+  const store=AVATAR_IDB.db.transaction('images','readwrite').objectStore('images'),key=imageScope+prefix+p.id;
   if(p[field]){
    if(synced[p.id]===p[field])return;
-   const r=store.put(p[field],key);r.onsuccess=()=>{synced[p.id]=p[field]};r.onerror=()=>{};
+   const r=store.put(p[field],key);const value=p[field];store.transaction.oncomplete=()=>{synced[p.id]=value};r.onerror=()=>{};
   }else if(synced[p.id]){
    const r=store.delete(key);r.onsuccess=()=>{delete synced[p.id]};r.onerror=()=>{};
   }
@@ -2429,7 +2515,7 @@ async function hydrateAvatars(){
    if(img&&!p.avatarImage){p.avatarImage=img;AVATAR_SYNCED[p.id]=img;delete AVATAR_IMAGES[p.id]}
   }
   if(p.standingStored&&!p.standingImage){
-   const img=await avatarIdbGet('standing:'+p.id);
+   const img=await avatarIdbGet(imageScope+'standing:'+p.id);
    if(img&&!p.standingImage){p.standingImage=img;STANDING_SYNCED[p.id]=img}
   }
  }
@@ -2442,7 +2528,7 @@ async function rehydrateAvatarText(raw){
   for(const r of data.residents){
    if(r.avatarStored&&!r.avatarImage){const img=await avatarIdbGet(avatarStoreKey(r.id));if(img){r.avatarImage=img;changed=true}}
    if(r.avatarStored&&r.avatarImage){delete r.avatarStored;changed=true}
-   if(r.standingStored&&!r.standingImage){const img=await avatarIdbGet('standing:'+r.id);if(img){r.standingImage=img;changed=true}}
+   if(r.standingStored&&!r.standingImage){const img=await avatarIdbGet(imageScope+'standing:'+r.id);if(img){r.standingImage=img;changed=true}}
    if(r.standingStored&&r.standingImage){delete r.standingStored;changed=true}
   }
   return changed?JSON.stringify(data):raw;
