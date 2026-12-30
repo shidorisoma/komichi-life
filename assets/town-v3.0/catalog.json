@@ -1,0 +1,1913 @@
+{
+  "schemaVersion": 1,
+  "styleVersion": "3.0",
+  "tileSize": 32,
+  "projection": {
+    "tileWidth": 64,
+    "tileHeight": 32,
+    "screenX": "x-y",
+    "screenY": "(x+y)/2-z"
+  },
+  "connectionBits": {
+    "north": 1,
+    "east": 2,
+    "south": 4,
+    "west": 8
+  },
+  "assets": [
+    {
+      "id": "grass-0",
+      "group": "terrain",
+      "label": "芝生 0",
+      "file": "terrain/grass-0.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": true
+    },
+    {
+      "id": "grass-1",
+      "group": "terrain",
+      "label": "芝生 1",
+      "file": "terrain/grass-1.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": true
+    },
+    {
+      "id": "grass-2",
+      "group": "terrain",
+      "label": "芝生 2",
+      "file": "terrain/grass-2.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": true
+    },
+    {
+      "id": "grass-3",
+      "group": "terrain",
+      "label": "芝生 3",
+      "file": "terrain/grass-3.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": true
+    },
+    {
+      "id": "plaza",
+      "group": "terrain",
+      "label": "広場石畳",
+      "file": "terrain/plaza.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": true
+    },
+    {
+      "id": "path-0",
+      "group": "terrain",
+      "label": "道路 12 0",
+      "file": "terrain/path-0.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 0,
+      "roadWidth": 12
+    },
+    {
+      "id": "path-1",
+      "group": "terrain",
+      "label": "道路 12 1",
+      "file": "terrain/path-1.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 1,
+      "roadWidth": 12
+    },
+    {
+      "id": "path-2",
+      "group": "terrain",
+      "label": "道路 12 2",
+      "file": "terrain/path-2.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 2,
+      "roadWidth": 12
+    },
+    {
+      "id": "path-3",
+      "group": "terrain",
+      "label": "道路 12 3",
+      "file": "terrain/path-3.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 3,
+      "roadWidth": 12
+    },
+    {
+      "id": "path-4",
+      "group": "terrain",
+      "label": "道路 12 4",
+      "file": "terrain/path-4.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 4,
+      "roadWidth": 12
+    },
+    {
+      "id": "path-5",
+      "group": "terrain",
+      "label": "道路 12 5",
+      "file": "terrain/path-5.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 5,
+      "roadWidth": 12
+    },
+    {
+      "id": "path-6",
+      "group": "terrain",
+      "label": "道路 12 6",
+      "file": "terrain/path-6.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 6,
+      "roadWidth": 12
+    },
+    {
+      "id": "path-7",
+      "group": "terrain",
+      "label": "道路 12 7",
+      "file": "terrain/path-7.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 7,
+      "roadWidth": 12
+    },
+    {
+      "id": "path-8",
+      "group": "terrain",
+      "label": "道路 12 8",
+      "file": "terrain/path-8.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 8,
+      "roadWidth": 12
+    },
+    {
+      "id": "path-9",
+      "group": "terrain",
+      "label": "道路 12 9",
+      "file": "terrain/path-9.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 9,
+      "roadWidth": 12
+    },
+    {
+      "id": "path-a",
+      "group": "terrain",
+      "label": "道路 12 a",
+      "file": "terrain/path-a.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 10,
+      "roadWidth": 12
+    },
+    {
+      "id": "path-b",
+      "group": "terrain",
+      "label": "道路 12 b",
+      "file": "terrain/path-b.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 11,
+      "roadWidth": 12
+    },
+    {
+      "id": "path-c",
+      "group": "terrain",
+      "label": "道路 12 c",
+      "file": "terrain/path-c.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 12,
+      "roadWidth": 12
+    },
+    {
+      "id": "path-d",
+      "group": "terrain",
+      "label": "道路 12 d",
+      "file": "terrain/path-d.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 13,
+      "roadWidth": 12
+    },
+    {
+      "id": "path-e",
+      "group": "terrain",
+      "label": "道路 12 e",
+      "file": "terrain/path-e.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 14,
+      "roadWidth": 12
+    },
+    {
+      "id": "path-f",
+      "group": "terrain",
+      "label": "道路 12 f",
+      "file": "terrain/path-f.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 15,
+      "roadWidth": 12
+    },
+    {
+      "id": "road-0",
+      "group": "terrain",
+      "label": "道路 24 0",
+      "file": "terrain/road-0.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 0,
+      "roadWidth": 24
+    },
+    {
+      "id": "road-1",
+      "group": "terrain",
+      "label": "道路 24 1",
+      "file": "terrain/road-1.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 1,
+      "roadWidth": 24
+    },
+    {
+      "id": "road-2",
+      "group": "terrain",
+      "label": "道路 24 2",
+      "file": "terrain/road-2.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 2,
+      "roadWidth": 24
+    },
+    {
+      "id": "road-3",
+      "group": "terrain",
+      "label": "道路 24 3",
+      "file": "terrain/road-3.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 3,
+      "roadWidth": 24
+    },
+    {
+      "id": "road-4",
+      "group": "terrain",
+      "label": "道路 24 4",
+      "file": "terrain/road-4.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 4,
+      "roadWidth": 24
+    },
+    {
+      "id": "road-5",
+      "group": "terrain",
+      "label": "道路 24 5",
+      "file": "terrain/road-5.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 5,
+      "roadWidth": 24
+    },
+    {
+      "id": "road-6",
+      "group": "terrain",
+      "label": "道路 24 6",
+      "file": "terrain/road-6.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 6,
+      "roadWidth": 24
+    },
+    {
+      "id": "road-7",
+      "group": "terrain",
+      "label": "道路 24 7",
+      "file": "terrain/road-7.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 7,
+      "roadWidth": 24
+    },
+    {
+      "id": "road-8",
+      "group": "terrain",
+      "label": "道路 24 8",
+      "file": "terrain/road-8.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 8,
+      "roadWidth": 24
+    },
+    {
+      "id": "road-9",
+      "group": "terrain",
+      "label": "道路 24 9",
+      "file": "terrain/road-9.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 9,
+      "roadWidth": 24
+    },
+    {
+      "id": "road-a",
+      "group": "terrain",
+      "label": "道路 24 a",
+      "file": "terrain/road-a.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 10,
+      "roadWidth": 24
+    },
+    {
+      "id": "road-b",
+      "group": "terrain",
+      "label": "道路 24 b",
+      "file": "terrain/road-b.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 11,
+      "roadWidth": 24
+    },
+    {
+      "id": "road-c",
+      "group": "terrain",
+      "label": "道路 24 c",
+      "file": "terrain/road-c.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 12,
+      "roadWidth": 24
+    },
+    {
+      "id": "road-d",
+      "group": "terrain",
+      "label": "道路 24 d",
+      "file": "terrain/road-d.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 13,
+      "roadWidth": 24
+    },
+    {
+      "id": "road-e",
+      "group": "terrain",
+      "label": "道路 24 e",
+      "file": "terrain/road-e.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 14,
+      "roadWidth": 24
+    },
+    {
+      "id": "road-f",
+      "group": "terrain",
+      "label": "道路 24 f",
+      "file": "terrain/road-f.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "overlay",
+      "walkable": true,
+      "connections": 15,
+      "roadWidth": 24
+    },
+    {
+      "id": "water-0",
+      "group": "water",
+      "label": "水面 0",
+      "file": "water/water-0.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": false
+    },
+    {
+      "id": "water-1",
+      "group": "water",
+      "label": "水面 1",
+      "file": "water/water-1.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": false
+    },
+    {
+      "id": "water-2",
+      "group": "water",
+      "label": "水面 2",
+      "file": "water/water-2.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": false
+    },
+    {
+      "id": "shore-1",
+      "group": "water",
+      "label": "岸辺 1",
+      "file": "water/shore-1.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": false,
+      "landEdges": 1
+    },
+    {
+      "id": "shore-2",
+      "group": "water",
+      "label": "岸辺 2",
+      "file": "water/shore-2.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": false,
+      "landEdges": 2
+    },
+    {
+      "id": "shore-3",
+      "group": "water",
+      "label": "岸辺 3",
+      "file": "water/shore-3.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": false,
+      "landEdges": 3
+    },
+    {
+      "id": "shore-4",
+      "group": "water",
+      "label": "岸辺 4",
+      "file": "water/shore-4.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": false,
+      "landEdges": 4
+    },
+    {
+      "id": "shore-5",
+      "group": "water",
+      "label": "岸辺 5",
+      "file": "water/shore-5.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": false,
+      "landEdges": 5
+    },
+    {
+      "id": "shore-6",
+      "group": "water",
+      "label": "岸辺 6",
+      "file": "water/shore-6.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": false,
+      "landEdges": 6
+    },
+    {
+      "id": "shore-7",
+      "group": "water",
+      "label": "岸辺 7",
+      "file": "water/shore-7.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": false,
+      "landEdges": 7
+    },
+    {
+      "id": "shore-8",
+      "group": "water",
+      "label": "岸辺 8",
+      "file": "water/shore-8.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": false,
+      "landEdges": 8
+    },
+    {
+      "id": "shore-9",
+      "group": "water",
+      "label": "岸辺 9",
+      "file": "water/shore-9.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": false,
+      "landEdges": 9
+    },
+    {
+      "id": "shore-a",
+      "group": "water",
+      "label": "岸辺 a",
+      "file": "water/shore-a.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": false,
+      "landEdges": 10
+    },
+    {
+      "id": "shore-b",
+      "group": "water",
+      "label": "岸辺 b",
+      "file": "water/shore-b.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": false,
+      "landEdges": 11
+    },
+    {
+      "id": "shore-c",
+      "group": "water",
+      "label": "岸辺 c",
+      "file": "water/shore-c.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": false,
+      "landEdges": 12
+    },
+    {
+      "id": "shore-d",
+      "group": "water",
+      "label": "岸辺 d",
+      "file": "water/shore-d.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": false,
+      "landEdges": 13
+    },
+    {
+      "id": "shore-e",
+      "group": "water",
+      "label": "岸辺 e",
+      "file": "water/shore-e.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": false,
+      "landEdges": 14
+    },
+    {
+      "id": "shore-f",
+      "group": "water",
+      "label": "岸辺 f",
+      "file": "water/shore-f.png",
+      "size": [
+        64,
+        32
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 0
+      },
+      "kind": "tile",
+      "walkable": false,
+      "landEdges": 15
+    },
+    {
+      "id": "house-small",
+      "group": "buildings",
+      "label": "小型住宅",
+      "file": "buildings/house-small.png",
+      "size": [
+        256,
+        224
+      ],
+      "anchor": {
+        "x": 128,
+        "y": 145
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -39,
+          "y": -31,
+          "width": 78,
+          "height": 63
+        }
+      ],
+      "interactions": [
+        {
+          "type": "door",
+          "id": "entry",
+          "point": {
+            "x": 0,
+            "y": 33
+          },
+          "approach": {
+            "x": 0,
+            "y": 43
+          }
+        }
+      ],
+      "depth": "footprint-front",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "house-medium",
+      "group": "buildings",
+      "label": "中型住宅",
+      "file": "buildings/house-medium.png",
+      "size": [
+        256,
+        224
+      ],
+      "anchor": {
+        "x": 128,
+        "y": 145
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -47,
+          "y": -35,
+          "width": 94,
+          "height": 71
+        }
+      ],
+      "interactions": [
+        {
+          "type": "door",
+          "id": "entry",
+          "point": {
+            "x": 0,
+            "y": 37
+          },
+          "approach": {
+            "x": 0,
+            "y": 47
+          }
+        }
+      ],
+      "depth": "footprint-front",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "house-large",
+      "group": "buildings",
+      "label": "大型住宅",
+      "file": "buildings/house-large.png",
+      "size": [
+        256,
+        224
+      ],
+      "anchor": {
+        "x": 128,
+        "y": 145
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -53,
+          "y": -39,
+          "width": 106,
+          "height": 79
+        }
+      ],
+      "interactions": [
+        {
+          "type": "door",
+          "id": "entry",
+          "point": {
+            "x": 0,
+            "y": 41
+          },
+          "approach": {
+            "x": 0,
+            "y": 51
+          }
+        }
+      ],
+      "depth": "footprint-front",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "cafe",
+      "group": "buildings",
+      "label": "カフェ",
+      "file": "buildings/cafe.png",
+      "size": [
+        256,
+        224
+      ],
+      "anchor": {
+        "x": 128,
+        "y": 145
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -48,
+          "y": -35,
+          "width": 96,
+          "height": 71
+        }
+      ],
+      "interactions": [
+        {
+          "type": "door",
+          "id": "entry",
+          "point": {
+            "x": 0,
+            "y": 37
+          },
+          "approach": {
+            "x": 0,
+            "y": 47
+          }
+        }
+      ],
+      "depth": "footprint-front",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "shop",
+      "group": "buildings",
+      "label": "商店",
+      "file": "buildings/shop.png",
+      "size": [
+        256,
+        224
+      ],
+      "anchor": {
+        "x": 128,
+        "y": 145
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -47,
+          "y": -33,
+          "width": 94,
+          "height": 67
+        }
+      ],
+      "interactions": [
+        {
+          "type": "door",
+          "id": "entry",
+          "point": {
+            "x": 0,
+            "y": 35
+          },
+          "approach": {
+            "x": 0,
+            "y": 45
+          }
+        }
+      ],
+      "depth": "footprint-front",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "bookshop",
+      "group": "buildings",
+      "label": "書店",
+      "file": "buildings/bookshop.png",
+      "size": [
+        256,
+        224
+      ],
+      "anchor": {
+        "x": 128,
+        "y": 145
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -47,
+          "y": -33,
+          "width": 94,
+          "height": 67
+        }
+      ],
+      "interactions": [
+        {
+          "type": "door",
+          "id": "entry",
+          "point": {
+            "x": 0,
+            "y": 35
+          },
+          "approach": {
+            "x": 0,
+            "y": 45
+          }
+        }
+      ],
+      "depth": "footprint-front",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "bridge-x",
+      "group": "elevation",
+      "label": "木橋 x",
+      "file": "elevation/bridge-x.png",
+      "size": [
+        160,
+        128
+      ],
+      "anchor": {
+        "x": 80,
+        "y": 72
+      },
+      "kind": "sprite",
+      "footprint": [],
+      "depth": "ground-transition",
+      "crossing": {
+        "axis": "x",
+        "width": 20,
+        "length": 64
+      },
+      "interactions": [
+        {
+          "type": "crossing",
+          "id": "start",
+          "approach": {
+            "x": -40,
+            "y": 0
+          },
+          "point": {
+            "x": -40,
+            "y": 0
+          }
+        },
+        {
+          "type": "crossing",
+          "id": "end",
+          "approach": {
+            "x": 40,
+            "y": 0
+          },
+          "point": {
+            "x": 40,
+            "y": 0
+          }
+        }
+      ],
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "stairs-x",
+      "group": "elevation",
+      "label": "石階段 x",
+      "file": "elevation/stairs-x.png",
+      "size": [
+        160,
+        128
+      ],
+      "anchor": {
+        "x": 80,
+        "y": 72
+      },
+      "kind": "sprite",
+      "footprint": [],
+      "depth": "ground-transition",
+      "crossing": {
+        "axis": "x",
+        "width": 24,
+        "length": 48
+      },
+      "interactions": [
+        {
+          "type": "crossing",
+          "id": "start",
+          "approach": {
+            "x": -32,
+            "y": 0
+          },
+          "point": {
+            "x": -32,
+            "y": 0
+          }
+        },
+        {
+          "type": "crossing",
+          "id": "end",
+          "approach": {
+            "x": 32,
+            "y": 0
+          },
+          "point": {
+            "x": 32,
+            "y": 0
+          }
+        }
+      ],
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "bridge-y",
+      "group": "elevation",
+      "label": "木橋 y",
+      "file": "elevation/bridge-y.png",
+      "size": [
+        160,
+        128
+      ],
+      "anchor": {
+        "x": 80,
+        "y": 72
+      },
+      "kind": "sprite",
+      "footprint": [],
+      "depth": "ground-transition",
+      "crossing": {
+        "axis": "y",
+        "width": 20,
+        "length": 64
+      },
+      "interactions": [
+        {
+          "type": "crossing",
+          "id": "start",
+          "approach": {
+            "x": 0,
+            "y": -40
+          },
+          "point": {
+            "x": 0,
+            "y": -40
+          }
+        },
+        {
+          "type": "crossing",
+          "id": "end",
+          "approach": {
+            "x": 0,
+            "y": 40
+          },
+          "point": {
+            "x": 0,
+            "y": 40
+          }
+        }
+      ],
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "stairs-y",
+      "group": "elevation",
+      "label": "石階段 y",
+      "file": "elevation/stairs-y.png",
+      "size": [
+        160,
+        128
+      ],
+      "anchor": {
+        "x": 80,
+        "y": 72
+      },
+      "kind": "sprite",
+      "footprint": [],
+      "depth": "ground-transition",
+      "crossing": {
+        "axis": "y",
+        "width": 24,
+        "length": 48
+      },
+      "interactions": [
+        {
+          "type": "crossing",
+          "id": "start",
+          "approach": {
+            "x": 0,
+            "y": -32
+          },
+          "point": {
+            "x": 0,
+            "y": -32
+          }
+        },
+        {
+          "type": "crossing",
+          "id": "end",
+          "approach": {
+            "x": 0,
+            "y": 32
+          },
+          "point": {
+            "x": 0,
+            "y": 32
+          }
+        }
+      ],
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "bench-x",
+      "group": "furniture",
+      "label": "二人掛けベンチ x",
+      "file": "furniture/bench-x.png",
+      "size": [
+        104,
+        84
+      ],
+      "anchor": {
+        "x": 52,
+        "y": 50
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -25,
+          "y": -9,
+          "width": 50,
+          "height": 18
+        }
+      ],
+      "interactions": [
+        {
+          "type": "seat",
+          "id": "seat-0",
+          "point": {
+            "x": -11,
+            "y": 0
+          },
+          "approach": {
+            "x": -11,
+            "y": 19
+          }
+        },
+        {
+          "type": "seat",
+          "id": "seat-1",
+          "point": {
+            "x": 11,
+            "y": 0
+          },
+          "approach": {
+            "x": 11,
+            "y": 19
+          }
+        }
+      ],
+      "depth": "footprint-front",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "bench-y",
+      "group": "furniture",
+      "label": "二人掛けベンチ y",
+      "file": "furniture/bench-y.png",
+      "size": [
+        104,
+        84
+      ],
+      "anchor": {
+        "x": 52,
+        "y": 50
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -9,
+          "y": -25,
+          "width": 18,
+          "height": 50
+        }
+      ],
+      "interactions": [
+        {
+          "type": "seat",
+          "id": "seat-0",
+          "point": {
+            "x": 0,
+            "y": -11
+          },
+          "approach": {
+            "x": 19,
+            "y": -11
+          }
+        },
+        {
+          "type": "seat",
+          "id": "seat-1",
+          "point": {
+            "x": 0,
+            "y": 11
+          },
+          "approach": {
+            "x": 19,
+            "y": 11
+          }
+        }
+      ],
+      "depth": "footprint-front",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "lamp",
+      "group": "furniture",
+      "label": "街灯",
+      "file": "furniture/lamp.png",
+      "size": [
+        60,
+        92
+      ],
+      "anchor": {
+        "x": 30,
+        "y": 78
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -5,
+          "y": -5,
+          "width": 10,
+          "height": 10
+        }
+      ],
+      "interactions": [],
+      "depth": "footprint-front"
+    },
+    {
+      "id": "tree-large",
+      "group": "vegetation",
+      "label": "大樹",
+      "file": "../town-v2.5/vegetation/tree-large.png",
+      "size": [
+        128,
+        112
+      ],
+      "anchor": {
+        "x": 64,
+        "y": 111
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -10,
+          "y": -10,
+          "width": 20,
+          "height": 20
+        }
+      ],
+      "depth": "footprint-front",
+      "interactions": [],
+      "source": "approved-v2.5-reused",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "tree-green",
+      "group": "vegetation",
+      "label": "青葉の木",
+      "file": "../town-v2.5/vegetation/tree-green.png",
+      "size": [
+        112,
+        112
+      ],
+      "anchor": {
+        "x": 56,
+        "y": 111
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -10,
+          "y": -10,
+          "width": 20,
+          "height": 20
+        }
+      ],
+      "depth": "footprint-front",
+      "interactions": [],
+      "source": "approved-v2.5-reused",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "tree-spring",
+      "group": "vegetation",
+      "label": "桜",
+      "file": "../town-v2.5/vegetation/tree-spring.png",
+      "size": [
+        112,
+        112
+      ],
+      "anchor": {
+        "x": 56,
+        "y": 111
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -10,
+          "y": -10,
+          "width": 20,
+          "height": 20
+        }
+      ],
+      "depth": "footprint-front",
+      "interactions": [],
+      "source": "approved-v2.5-reused",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "tree-autumn",
+      "group": "vegetation",
+      "label": "紅葉",
+      "file": "../town-v2.5/vegetation/tree-autumn.png",
+      "size": [
+        112,
+        112
+      ],
+      "anchor": {
+        "x": 56,
+        "y": 111
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -10,
+          "y": -10,
+          "width": 20,
+          "height": 20
+        }
+      ],
+      "depth": "footprint-front",
+      "interactions": [],
+      "source": "approved-v2.5-reused",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "tree-winter",
+      "group": "vegetation",
+      "label": "雪木",
+      "file": "../town-v2.5/vegetation/tree-winter.png",
+      "size": [
+        112,
+        112
+      ],
+      "anchor": {
+        "x": 56,
+        "y": 111
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -10,
+          "y": -10,
+          "width": 20,
+          "height": 20
+        }
+      ],
+      "depth": "footprint-front",
+      "interactions": [],
+      "source": "approved-v2.5-reused",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "shrub",
+      "group": "vegetation",
+      "label": "低木",
+      "file": "../town-v2.5/vegetation/shrub.png",
+      "size": [
+        48,
+        40
+      ],
+      "anchor": {
+        "x": 24,
+        "y": 39
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -12,
+          "y": -12,
+          "width": 24,
+          "height": 24
+        }
+      ],
+      "depth": "footprint-front",
+      "interactions": [],
+      "source": "approved-v2.5-reused",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "flowers-pink",
+      "group": "vegetation",
+      "label": "桃色の花",
+      "file": "../town-v2.5/vegetation/flowers-pink.png",
+      "size": [
+        48,
+        36
+      ],
+      "anchor": {
+        "x": 24,
+        "y": 35
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -12,
+          "y": -12,
+          "width": 24,
+          "height": 24
+        }
+      ],
+      "depth": "footprint-front",
+      "interactions": [],
+      "source": "approved-v2.5-reused",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "flowers-blue",
+      "group": "vegetation",
+      "label": "青い花",
+      "file": "../town-v2.5/vegetation/flowers-blue.png",
+      "size": [
+        48,
+        36
+      ],
+      "anchor": {
+        "x": 24,
+        "y": 35
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -12,
+          "y": -12,
+          "width": 24,
+          "height": 24
+        }
+      ],
+      "depth": "footprint-front",
+      "interactions": [],
+      "source": "approved-v2.5-reused",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "flowers-white",
+      "group": "vegetation",
+      "label": "白い花",
+      "file": "../town-v2.5/vegetation/flowers-white.png",
+      "size": [
+        48,
+        36
+      ],
+      "anchor": {
+        "x": 24,
+        "y": 35
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -12,
+          "y": -12,
+          "width": 24,
+          "height": 24
+        }
+      ],
+      "depth": "footprint-front",
+      "interactions": [],
+      "source": "approved-v2.5-reused",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "lavender",
+      "group": "vegetation",
+      "label": "ラベンダー",
+      "file": "../town-v2.5/vegetation/lavender.png",
+      "size": [
+        48,
+        40
+      ],
+      "anchor": {
+        "x": 24,
+        "y": 39
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -12,
+          "y": -12,
+          "width": 24,
+          "height": 24
+        }
+      ],
+      "depth": "footprint-front",
+      "interactions": [],
+      "source": "approved-v2.5-reused",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "sunflower",
+      "group": "vegetation",
+      "label": "ひまわり",
+      "file": "../town-v2.5/vegetation/sunflower.png",
+      "size": [
+        48,
+        40
+      ],
+      "anchor": {
+        "x": 24,
+        "y": 39
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -12,
+          "y": -12,
+          "width": 24,
+          "height": 24
+        }
+      ],
+      "depth": "footprint-front",
+      "interactions": [],
+      "source": "approved-v2.5-reused",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "pot-terracotta",
+      "group": "vegetation",
+      "label": "植木鉢",
+      "file": "../town-v2.5/vegetation/pot-terracotta.png",
+      "size": [
+        40,
+        56
+      ],
+      "anchor": {
+        "x": 20,
+        "y": 55
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -8,
+          "y": -8,
+          "width": 16,
+          "height": 16
+        }
+      ],
+      "depth": "footprint-front",
+      "interactions": [],
+      "source": "approved-v2.5-reused",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "pot-white",
+      "group": "vegetation",
+      "label": "白い植木鉢",
+      "file": "../town-v2.5/vegetation/pot-white.png",
+      "size": [
+        40,
+        56
+      ],
+      "anchor": {
+        "x": 20,
+        "y": 55
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -8,
+          "y": -8,
+          "width": 16,
+          "height": 16
+        }
+      ],
+      "depth": "footprint-front",
+      "interactions": [],
+      "source": "approved-v2.5-reused",
+      "geometryStatus": "prototype"
+    },
+    {
+      "id": "planter-round",
+      "group": "vegetation",
+      "label": "円形花壇",
+      "file": "../town-v2.5/vegetation/planter-round.png",
+      "size": [
+        64,
+        48
+      ],
+      "anchor": {
+        "x": 32,
+        "y": 47
+      },
+      "kind": "sprite",
+      "footprint": [
+        {
+          "x": -12,
+          "y": -12,
+          "width": 24,
+          "height": 24
+        }
+      ],
+      "depth": "footprint-front",
+      "interactions": [],
+      "source": "approved-v2.5-reused",
+      "geometryStatus": "prototype"
+    }
+  ]
+}
