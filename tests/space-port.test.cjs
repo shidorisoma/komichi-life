@@ -288,6 +288,20 @@ test('residents stopping at the same spot keep their distance',()=>{
  assert(Math.hypot(a.tx-b.tx,a.ty-b.ty)>=30,'destinations are not collapsed onto one point');
 });
 
+test('temporary default room images cover all 11 houses',()=>{
+ const fs=require('fs'),path=require('path'),vm=require('vm');
+ const sandbox={window:{}};vm.createContext(sandbox);
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'..','assets','room-images.js'),'utf8'),sandbox);
+ const defaults=sandbox.window.__ROOM_IMAGE_DEFAULTS__;
+ assert.equal(Object.keys(defaults).length,11,'all houses have a room image');
+ for(const [plot,variants] of Object.entries(defaults)){
+  assert(variants.normal&&variants.normal.startsWith('data:image/webp'),'normal image for '+plot);
+ }
+ assert(defaults['north-west']['combo:awake/sleep'],'house 1 keeps awake/sleep combo variants');
+ const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ assert(html.includes('assets/room-images.js'),'room images script is loaded');
+});
+
 test('speed persists and pause is not offered',()=>{
  const q=loadModel();
  q.setSpeed(9);

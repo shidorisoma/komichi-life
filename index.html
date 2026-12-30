@@ -87,7 +87,7 @@
 <div class="hint" id="hint">住人をタップすると様子が見られます</div>
 <div class="panel" id="panel"><h3 id="panelTitle">街の地図</h3><div id="panelBody"></div></div><button id="housePeekReturn" type="button">家の一覧に戻る</button>
 <div class="status" id="residentStatus"></div><nav class="nav"><button class="active" data-tab="walk"><span class="ico">⌁</span>さんぽ</button><button data-tab="residents"><span class="ico">♙</span>住人</button><button data-tab="relations"><span class="ico">♡</span>関係</button><button data-tab="homes"><span class="ico">⌂</span>家</button><button data-tab="memories"><span class="ico">▤</span>ログ</button></nav></div>
-<script src="./assets/v3/town.js"></script><script src="./assets/v3/walk.js"></script><script src="./assets/sprites-data.js"></script><script>
+<script src="./assets/v3/town.js"></script><script src="./assets/v3/walk.js"></script><script src="./assets/sprites-data.js"></script><script src="./assets/room-images.js"></script><script>
 (()=>{
 const iso=makeTown(town,catalog),K=1.5;
 function xy(u,v){return {x:950+K*(14+u-v),y:1350+K*((u+v)/2-396)}}
@@ -2490,7 +2490,8 @@ function homeComboKey(homeId){
  return 'combo:'+states.join('/');
 }
 function roomImageFor(homeId){
- const data=ROOM_IMAGE_DATA[homeId]||{};
+ const defaults=(window.__ROOM_IMAGE_DEFAULTS__||{})[homes[homeId]?.mapPlotId]||{};
+ const data={...defaults,...(ROOM_IMAGE_DATA[homeId]||{})};
  const inside=residentsInsideHome(homeId);
  const hobbyResident=inside.find(p=>p.homeHobby&&['reading','craft','game','music','relax'].includes(p.homeHobby.kind)&&data['hobby:'+p.id]);
  if(hobbyResident)return data['hobby:'+hobbyResident.id];
