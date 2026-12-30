@@ -219,7 +219,7 @@ test('home interior sheet is visible with fallback canvas and two tabs',()=>{
  const src=require('fs').readFileSync(require('path').join(__dirname,'..','index.html'),'utf8');
  assert(!src.includes('.panel.homePanel{display:none'),'interior panel is not hidden by CSS');
  assert(src.includes('aspect-ratio:16/9'));
- assert(src.includes('height:52dvh'));
+ assert(src.includes('height:clamp(280px,44dvh,440px)'));
  assert(src.includes('街に戻る'));
 });
 

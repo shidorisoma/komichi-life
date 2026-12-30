@@ -25,7 +25,7 @@
 .homeVisual{margin:0;position:relative;border-radius:18px;overflow:hidden;box-shadow:0 5px 20px #67563a25;background:#fadca9}
 .homeVisual img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
 .homeVisualOverlay{position:absolute;inset:0;pointer-events:none;transition:background .7s}
-#interiorCanvas{display:block;width:100%;height:52dvh;border-radius:18px;box-shadow:0 5px 20px #67563a25;background:#fadca9}
+#interiorCanvas{display:block;width:100%;height:clamp(280px,44dvh,440px);border-radius:18px;box-shadow:0 5px 20px #67563a25;background:#fadca9}
 .homeVisualNote{text-align:center;font-size:11px;color:#938875;margin:8px 0 0}
 .homePills{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
 .homePill{display:inline-flex;align-items:center;gap:6px;background:var(--cream);border-radius:999px;padding:4px 12px 4px 5px;box-shadow:0 3px 12px #67563a1c;font-size:12px}
@@ -42,6 +42,7 @@
 .homeDiaryHeading:first-child{margin-top:0}
 .homePurchaseRow{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}
 .homePurchaseRow time{color:#a2937b;flex:none}.homePurchaseRow b{flex:1;min-width:0;overflow-wrap:anywhere}
+.zoom{z-index:9}
 #app.interior-mode .zoom button:not(.speedBtn){display:none}
 #app.panel-overlay .zoom{display:none}
 </style></head><body><div id="app"><canvas id="world"></canvas>
@@ -2211,8 +2212,8 @@ function drawHomeInterior(homeId,canvasEl){
  try{
   ctx.setTransform(ratio,0,0,ratio,0,0);
   ctx.fillStyle='#fadca9';ctx.fillRect(0,0,clientWidth,clientHeight);
-  const scale=Math.min(clientWidth/900,clientHeight/1400);
-  ctx.translate(clientWidth/2,clientHeight/2);ctx.scale(scale,scale);ctx.translate(-450,-700);
+  const scale=Math.min(clientWidth/820,clientHeight/780);
+  ctx.translate(clientWidth/2,clientHeight/2);ctx.scale(scale,scale);ctx.translate(-450,-695);
   const customHome=homes[homeId]?.rooms?.length>0;
   ctx.fillStyle='#b99b76';
   if(customHome){
