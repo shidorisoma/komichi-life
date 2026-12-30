@@ -39,3 +39,6 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 - mobile.css は小画面の操作領域・時計・保存欄、adapter.js は描画位置を使った選択。python3 mobile-test.py でローカル確認専用の dist/screen.html と dist/life/qa.html を生成。/screen.html を開き、4つのPASSを確認する。生成した2ファイルは配信前に除外。専用DBで模擬ポインターと画像整理を検査する。Chromeでの結果はSafari実機の保証にはならない。
 - v3-life で python3 rehearse.py を実行。別チェックアウトのmainを照合するときは引数にそちらのルートを渡す。基準本編と画像の一致、再生成、旧保存キー混入、関数名、スクリプト参照、仮ルートでの統合・移行試験を確認。作業は一時ディレクトリ内。配信処理は含まない。
 - 本番候補では「試験版」表記、保存領域の本番用命名、アセット配置とリンクの変更が別途必要。切替前に実機で画像入り書き出し、復元、再起動、ピンチ、中断復帰、控えからの再復元を確認。試験版のキーを本番用として共有しない。
+
+## 工程07　RC1
+[切替と切り戻し](RELEASE.md)を先に確認。release.py が本番候補を生成し move.js が初回案内を追加する。release-test.py と move-test.cjs で模擬移行を検査。release/v3-life-rc1 は配信用の差分だけを持つ。main・公開版は未変更。Safari実機と初回画面の目視は未確認。
