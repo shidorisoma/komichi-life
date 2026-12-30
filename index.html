@@ -452,7 +452,7 @@ function buyFurniture(residentId,furnitureId,ownerType,ownerId,roomId){
  buyer.money-=def.price;
  const item={instanceId:'furniture-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),furnitureId,purchaserId:residentId,ownershipType,ownerId:actualOwner,homeId,roomId:validRoom,x:0,y:0,rotation:0,allowedResidentIds:null,placed:true};
  furniture.push(item);rooms[validRoom].furnitureIds.push(item.instanceId);
- recordMoney(buyer,'expense',def.price,def.name+'を購入');
+ recordMoney(buyer,'expense',def.price,def.name+'を購入');addDiary(buyer.name+'は商店で'+def.name+'を買った（'+def.price.toLocaleString('ja-JP')+'円）。');
  saveGame(true);return item;
 }
 function giftFurniture(instanceId,ownerId){
@@ -537,7 +537,7 @@ function buyPersonalItem(p){
  list.unshift({name:item.name,category:item.category,price:item.price,buyerId:p.id,buyerName:p.name,day:calendarDay,time:String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0'),usesLeft:item.uses||0,use:item.use});
  if(list.length>80)list.length=80;
  p.needs.mood=Math.min(100,p.needs.mood+4);
- addDiary(p.name+'が『'+item.name+'』を買って、うきうきしながら帰ってきた。');
+ addDiary(p.name+'は商店で'+item.name+'を買った（'+item.price.toLocaleString('ja-JP')+'円）。');
  return item;
 }
 function maybeUsePurchasedItem(p){
@@ -1000,7 +1000,7 @@ function loadGame(){
   if(data.clock){const bounded=(v,min,max,fallback)=>Number.isFinite(v)?Math.max(min,Math.min(max,Math.floor(v))):fallback;hour=bounded(data.clock.hour,0,23,hour);minute=bounded(data.clock.minute,0,59,minute);day=bounded(data.clock.day,1,7,day);calendarDay=bounded(data.clock.calendarDay,0,Number.MAX_SAFE_INTEGER,calendarDay)}if(data.weather&&['sunny','cloudy','rainy'].includes(data.weather.type)){weatherType=data.weather.type;weatherDay=Number.isFinite(data.weather.day)?data.weather.day:calendarDay}
   
   if(data.bond)Object.keys(bond).forEach(k=>{if(Number.isFinite(data.bond[k]))bond[k]=Math.max(0,Math.min(100,data.bond[k]))});
-  if(Array.isArray(data.diary))diary=data.diary.filter(d=>d&&typeof d.time==='string'&&typeof d.text==='string').slice(0,300);if(Array.isArray(data.memories))memories=data.memories.filter(m=>m&&typeof m.time==='string'&&typeof m.title==='string'&&typeof m.text==='string'&&(m.pairId||m.title==='ふたりの喫茶店時間')).map(m=>m.title==='ふたりの喫茶店時間'?{...m,pairId:m.pairId||'nagisumi-yaku'}:m).slice(0,100);if(data.unlockedEvents&&typeof data.unlockedEvents==='object')unlockedEvents=data.unlockedEvents;
+  if(Array.isArray(data.diary))diary=data.diary.filter(d=>d&&typeof d.time==='string'&&typeof d.text==='string').slice(0,400);if(Array.isArray(data.memories))memories=data.memories.filter(m=>m&&typeof m.time==='string'&&typeof m.title==='string'&&typeof m.text==='string'&&(m.pairId||m.title==='ふたりの喫茶店時間')).map(m=>m.title==='ふたりの喫茶店時間'?{...m,pairId:m.pairId||'nagisumi-yaku'}:m).slice(0,100);if(data.unlockedEvents&&typeof data.unlockedEvents==='object')unlockedEvents=data.unlockedEvents;
   sharedGoal=typeof data.sharedGoal==='string'?data.sharedGoal:'';goalTicks=Number.isFinite(data.goalTicks)?data.goalTicks:0;sharedGoalPairId=typeof data.sharedGoalPairId==='string'?data.sharedGoalPairId:'';sharedGoalStartStamp=Number.isFinite(data.sharedGoalStartStamp)?data.sharedGoalStartStamp:-1;sharedGoalKind=data.sharedGoalKind==='meal'?'meal':'date';lastRoutine=Number.isFinite(data.lastRoutine)?data.lastRoutine:0;lastRecoveryStamp=Number.isFinite(data.lastRecoveryStamp)?data.lastRecoveryStamp:-1;lastBondStamp=Number.isFinite(data.lastBondStamp)?data.lastBondStamp:-1;
   if(Number.isInteger(data.selected))selected=Math.max(0,data.selected);
   paused=data.paused===true;speedMul=[1,3,9].includes(data.speedMul)?data.speedMul:1;
@@ -2521,7 +2521,7 @@ function drawCharLabel(p){
  ctx.restore();
 }
 function roundRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
-function addDiary(text){if(diary.length&&diary[0].text===text&&diary[0].day===calendarDay)return;const stamp=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');diary.unshift({day:calendarDay,time:stamp,text});if(diary.length>300)diary.pop()}
+function addDiary(text){if(diary.length&&diary[0].text===text&&diary[0].day===calendarDay)return;const stamp=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');diary.unshift({day:calendarDay,time:stamp,text});if(diary.length>400)diary.pop()}
 function diaryStyleFor(p){
  const example=String(p.diaryStyle||'');
  let pronoun='',polite=false,soft=false,explanatory=false,fromExample=false;
@@ -3153,12 +3153,13 @@ function sleepWindowFor(p){const rhythm=p.lifeRhythm||'normal';if(rhythm==='morn
   return getPlace('plaza');
  }
  function completeWork(p){
- addDiary(p.name+(p.workHomeShift?'は自宅での仕事を終えた。':'は仕事が終わった。'));
+ const payment=p.pendingWorkPay;p.pendingWorkPay=null;
+ if(payment)addDiary(p.name+'の仕事が終わった。'+Math.floor(payment.amount).toLocaleString('ja-JP')+'円を受け取った。');
+ else addDiary(p.name+(p.workHomeShift?'は自宅での仕事を終えた。':'は仕事が終わった。'));
  p.workCompletedDay=calendarDay;
  p.workHomeShift=false;
  if(p.makanai){p.needs.hunger=Math.min(100,(p.needs.hunger??70)+30);addDiary(p.name+'は勤務先でまかないを食べた。')}
- if(!p.pendingWorkPay)return;
- const payment=p.pendingWorkPay;p.pendingWorkPay=null;
+ if(!payment)return;
  p.money=Math.max(0,Number(p.money)||0)+payment.amount;
  p.workPayDay=calendarDay;
  recordMoney(p,'income',payment.amount,payment.description);
@@ -3578,12 +3579,12 @@ function arrive(p,i){
  if(p.action==='cafe'){const cost=450;p.money=Math.max(0,(Number(p.money)||0)-cost);recordMoney(p,'expense',cost,'喫茶こもれび');p.needs.hunger=Math.min(100,(p.needs?.hunger??80)+12);p.needs.mood=Math.min(100,(p.needs?.mood??80)+2);const cafeHobbies=hobbyChoicesFor(p);const cafeMenu=cafeHobbies.some(h=>h.kind==='reading')?['ホットコーヒーとスコーン','カフェオレとバタークッキー']:cafeHobbies.some(h=>h.kind==='cooking')?['季節の焼き菓子とコーヒー','厚焼きパンケーキとカフェオレ']:cafeHobbies.some(h=>h.kind==='music')?['カフェオレとバタークッキー','ホットコーヒーとスコーン']:['ホットコーヒーとスコーン','カフェオレとバタークッキー','季節の焼き菓子と紅茶'];if(weatherType==='rainy')cafeMenu.push('ホットチョコレートとシナモントースト');else if(weatherType==='sunny')cafeMenu.push('アイスコーヒーとレモンケーキ');else if(weatherType==='cloudy')cafeMenu.push('カフェオレと焼きたてマフィン');p.cafeOrder=cafeMenu[(Math.random()*cafeMenu.length)|0];p.activity=(p.cafeScene||'喫茶店でひと休みしている')+'。'+p.cafeOrder+'を楽しんでいる';}
  if(p.action==='walk'&&p.fishingTrip){const stock=householdFoodStore(p);stock.fishIngredients=Math.min(5,stock.fishIngredients+1);p.fishingTrip=false;addDiary(p.name+'が湖畔で魚を釣り、自宅へ持ち帰った。');}
  if(p.action==='walk'&&p.photoTrip){p.needs.mood=Math.min(100,p.needs.mood+3);p.photoTrip=false;addDiary(p.name+'が街の景色を写真に収め、気分転換をした。');}
- if(p.action==='walk'&&p.shoppingTrip){p.shoppingTrip=false;if(Math.random()<.55&&buyPersonalItem(p)){}else{const cost=800+Math.floor(Math.random()*1701);if((Number(p.money)||0)-cost>=5000){p.money-=cost;recordMoney(p,'expense',cost,'買い物');p.needs.mood=Math.min(100,p.needs.mood+2);const cooks=hobbyChoicesFor(p).some(h=>h.kind==='cooking');const stock=householdFoodStore(p);const grocery=Math.random()<(cooks&&stock.foodIngredients<2?.8:.15);if(grocery)stock.foodIngredients=Math.min(5,stock.foodIngredients+1);addDiary(p.name+'が街のお店で'+cost.toLocaleString('ja-JP')+'円の買い物を楽しんだ。'+(grocery?'食材も買って帰った。':''));}else{addDiary(p.name+'は予算を考えて、お店を見て回るだけにした。')}}}
+ if(p.action==='walk'&&p.shoppingTrip){p.shoppingTrip=false;if(Math.random()<.55&&buyPersonalItem(p)){}else{const cost=800+Math.floor(Math.random()*1701);if((Number(p.money)||0)-cost>=5000){p.money-=cost;recordMoney(p,'expense',cost,'買い物');p.needs.mood=Math.min(100,p.needs.mood+2);const cooks=hobbyChoicesFor(p).some(h=>h.kind==='cooking');const stock=householdFoodStore(p);const grocery=Math.random()<(cooks&&stock.foodIngredients<2?.8:.15);if(grocery)stock.foodIngredients=Math.min(5,stock.foodIngredients+1);addDiary(p.name+'は商店で買い物をした（'+cost.toLocaleString('ja-JP')+'円）。'+(grocery?'食材も買って帰った。':''));}else{addDiary(p.name+'は予算を考えて、お店を見て回るだけにした。')}}}
  
- if(p.action==='walk'&&p.errandTrip){p.errandTrip=false;const cost=300+Math.floor(Math.random()*201);const stock=householdFoodStore(p);if((Number(p.money)||0)>=cost){p.money-=cost;recordMoney(p,'expense',cost,'食材の買い出し');stock.foodIngredients=Math.min(5,stock.foodIngredients+3);p.needs.mood=Math.min(100,p.needs.mood+1);addDiary(p.name+'がこみち商店で食材を買って帰った。')}else addDiary(p.name+'はお金が足りず、買い出しができなかった。')}
+ if(p.action==='walk'&&p.errandTrip){p.errandTrip=false;const cost=300+Math.floor(Math.random()*201);const stock=householdFoodStore(p);if((Number(p.money)||0)>=cost){p.money-=cost;recordMoney(p,'expense',cost,'食材の買い出し');stock.foodIngredients=Math.min(5,stock.foodIngredients+3);p.needs.mood=Math.min(100,p.needs.mood+1);addDiary(p.name+'は商店で食材を買った（'+cost.toLocaleString('ja-JP')+'円）。')}else addDiary(p.name+'はお金が足りず、買い出しができなかった。')}
  if(p.action==='home'&&p.homeHobby?.kind==='cooking'&&!p.mealBonusApplied){p.mealBonusApplied=true;const sk=p.mealSkill||cookingSkillOf(p);const gain=sk==='good'?{h:26,e:8,m:5}:sk==='poor'?{h:8,e:1,m:0}:{h:16,e:4,m:2};p.needs.hunger=Math.min(100,p.needs.hunger+gain.h);p.needs.energy=Math.min(100,p.needs.energy+gain.e);p.needs.mood=Math.min(100,p.needs.mood+gain.m)}
  if(p.action==='home'&&p.homeHobby?.kind!=='cooking')maybeUsePurchasedItem(p);
- const actionLog={work:p.name+'が仕事をしている。',sleep:p.name+'が家に帰って眠っている。',home:p.name+'が家で過ごしている。',flowers:p.name+'が'+(p.flowerScene?.diary||'花壇のそばで花を眺めた')+'。',bench:p.name+'が'+(p.benchScene?.diary||'ベンチでひと休みした')+'。',cafe:p.name+'が喫茶こもれびで'+(p.cafeScene||'ひと休みしている')+'。'+(p.cafeOrder?' '+p.cafeOrder+'を楽しんだ。':''),date:p.name+'が喫茶店で一緒に過ごしている。',walk:p.name+'が'+(p.walkScene?.diary||'街を散歩した')+'。'};
+ const actionLog={work:p.name+'が仕事をしている。',sleep:p.name+'が家に帰って眠っている。',home:p.name+'が家で過ごしている。',flowers:p.name+'が'+(p.flowerScene?.diary||'花壇のそばで花を眺めた')+'。',bench:p.name+'が'+(p.benchScene?.diary||'ベンチでひと休みした')+'。',cafe:p.name+'は喫茶こもれびで'+(p.cafeOrder||'ひと休み')+'を楽しんだ（450円）。',date:p.name+'が喫茶店で一緒に過ごしている。',walk:p.name+'が'+(p.walkScene?.diary||'街を散歩した')+'。'};
  addDiary(actionLog[p.action]||p.name+'が'+p.activity+'。');
 
 }
@@ -3876,14 +3877,14 @@ function tryExecutePairInstruction(nowStamp){
  if(!started)return false;
  rel.pendingInstruction='';rel.pendingStamp=-1;
  if(gift){
-  if(gift.item.cost>0)gift.giver.money=Math.max(0,(gift.giver.money??0)-gift.item.cost);
+  if(gift.item.cost>0){gift.giver.money=Math.max(0,(gift.giver.money??0)-gift.item.cost);recordMoney(gift.giver,'expense',gift.item.cost,gift.receiver.name+'へのプレゼント（'+gift.item.name+'）')}
   rel.affection=Math.min(100,rel.affection+4);rel.intimacy=Math.min(100,rel.intimacy+2);
-  addDiary(gift.giver.name+'が'+gift.receiver.name+'に'+gift.item.name+'をプレゼントした。');
+  addDiary(gift.giver.name+'は'+gift.receiver.name+'に'+gift.item.name+'をプレゼントした'+(gift.item.cost>0?'（'+gift.item.cost.toLocaleString('ja-JP')+'円）':'')+'。');
   recordMemory('pair_gift_'+encodeURIComponent(rel.id)+'_'+kind,'プレゼント',gift.giver.name+'が'+gift.receiver.name+'に'+gift.item.name+'をプレゼントした。',rel.id);
  }
  if(cheerReceiver){cheerReceiver.needs.mood=Math.min(100,(cheerReceiver.needs?.mood??80)+12);rel.affection=Math.min(100,rel.affection+1)}
  if(kind==='makeup'){rel.trust=Math.min(100,rel.trust+3);rel.affection=Math.min(100,rel.affection+2)}
- if(kind==='shopping'){pair.forEach(p=>{const cost=400+((Math.random()*500)|0);if((p.money??0)>=cost)p.money-=cost})}
+ if(kind==='shopping'){pair.forEach(p=>{const cost=400+((Math.random()*500)|0);if((p.money??0)>=cost){p.money-=cost;recordMoney(p,'expense',cost,'買い物');addDiary(p.name+'は商店で買い物をした（'+cost.toLocaleString('ja-JP')+'円）。')}})}
  saveGame(true);
  return true;
 }
@@ -3952,7 +3953,7 @@ function tickLife(){
      if(payer&&treated){
       const cost=Math.min(900,Math.max(0,Math.floor(payer.money??0)));
       if(cost>0){payer.money-=cost;recordMoney(payer,'expense',cost,treated.name+'への食事のおごり')}
-      addDiary(payer.name+'が'+treated.name+'に喫茶店で食事をおごった。');
+      addDiary(payer.name+'は喫茶こもれびで'+treated.name+'に食事をおごった'+(cost>0?'（'+cost.toLocaleString('ja-JP')+'円）':'')+'。');
       if(sharedGoalTreatMode==='affection'&&dateRel)dateRel.affection=Math.min(100,dateRel.affection+1);
      }else addDiary(pairNames+'で喫茶店へ。一緒に食事をして、ゆっくり話をした。');
      sharedGoalTreatBy='';sharedGoalTreatMode='';
@@ -4404,7 +4405,7 @@ if(t==='relations'){
 }
 if(t==='memories'){
  title.textContent='住人の行動ログ';
- const visibleDiary=diary.filter(d=>!/(?:受け取った|使った)。?$/.test(d.text||''));let lastDiaryDay=null;body.innerHTML=visibleDiary.length?visibleDiary.map(d=>{const dayKey=Number.isFinite(Number(d.day))?Number(d.day):'old';const heading=dayKey!==lastDiaryDay?'<div class="metricTitle">'+(dayKey==='old'?'過去の記録':(dayKey+1)+'日目')+'</div>':'';lastDiaryDay=dayKey;return heading+'<div class="entry"><small>'+escapeHtml(d.time||'')+'</small>'+escapeHtml(d.text||'')+'</div>'}).join(''):'<div class="subtle">住人たちの行動がここに記録されます。</div>';
+ const visibleDiary=diary.slice(0,200);let lastDiaryDay=null;body.innerHTML=visibleDiary.length?visibleDiary.map(d=>{const dayKey=Number.isFinite(Number(d.day))?Number(d.day):'old';const heading=dayKey!==lastDiaryDay?'<div class="metricTitle">'+(dayKey==='old'?'過去の記録':(dayKey+1)+'日目（'+weekdayNameForDay(dayKey)+'）')+'</div>':'';lastDiaryDay=dayKey;return heading+'<div class="entry"><small>'+escapeHtml(d.time||'')+'</small>'+escapeHtml(d.text||'')+'</div>'}).join(''):'<div class="subtle">住人たちの行動がここに記録されます。</div>';
 }
 }document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>{const target=b.dataset.tab;if(target==='walk'&&interiorHomeId){interiorHomeId='';homeListOpen=false;interiorZoom=1;interiorPanX=0;interiorPanY=0;showTab('walk',true);drawWorld();return}showTab(target)});
 document.getElementById('housePeekReturn').onclick=()=>{houseNumberView=false;showTab('homes',true)};document.getElementById('mapToggle').onclick=()=>{if(interiorHomeId){interiorHomeId='';homeListOpen=false;interiorZoom=1;interiorPanX=0;interiorPanY=0;showTab('walk',true);drawWorld()}else showTab('map')};

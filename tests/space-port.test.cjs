@@ -9,7 +9,7 @@ const storage={};const b={console:{...console,warn:noop},Math,Date,Set,Map,WeakM
 function loadModel(){
  for(const key of Object.keys(storage))delete storage[key];
  vm.createContext(b);
- const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
+ const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);b.qa.paintedTownArt.complete=true;b.qa.paintedTownArt.naturalWidth=1122;b.qa.paintedTownArt.naturalHeight=1402;return b.qa;
 }
 const assert=require('assert').strict;let failures=0;
@@ -249,6 +249,24 @@ test('room illustration ladder prefers hobby, combo, empty, sleep, normal',()=>{
  assert(html.includes('empty-img'));
  assert(html.includes('homePills'));
  assert(html.includes('今は誰もいません'));
+});
+
+test('log shows where and how much money was spent',()=>{
+ const q=loadModel(),buyer=q.chars[0];buyer.money=30000;
+ const item=q.buyPersonalItem(buyer);
+ const purchaseLog=q.getDiary().find(d=>d.text.includes(item.name));
+ assert(purchaseLog,'purchase is logged');
+ assert.equal(purchaseLog.text,buyer.name+'は商店で'+item.name+'を買った（'+item.price.toLocaleString('ja-JP')+'円）。');
+ q.addDiary(buyer.name+'の仕事が終わった。1,500円を受け取った。');
+ q.showTab('memories',true);
+ const html=q.getPanelBody();
+ assert(html.includes('円を受け取った'),'income log is not filtered out');
+ assert(html.includes('商店で'+item.name+'を買った'),'expense log shows place and item');
+ assert(/1日目（.）/.test(html),'log heading has weekday');
+ for(let i=0;i<250;i++)q.addDiary('記録'+i);
+ q.showTab('memories',true);
+ const limited=q.getPanelBody();
+ assert.equal((limited.match(/class="entry"/g)||[]).length,200,'log shows at most 200 entries');
 });
 
 test('pause and speed persist in the save',()=>{
