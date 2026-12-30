@@ -9,7 +9,7 @@ const storage={};const b={console:{...console,warn:noop},Math,Date,Set,Map,WeakM
 function loadModel(){
  for(const key of Object.keys(storage))delete storage[key];
  vm.createContext(b);
- const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,updateHomeDetails,getHomes:()=>homes,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
+ const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);b.qa.paintedTownArt.complete=true;b.qa.paintedTownArt.naturalWidth=1122;b.qa.paintedTownArt.naturalHeight=1402;return b.qa;
 }
 const assert=require('assert').strict;let failures=0;
@@ -117,6 +117,77 @@ test('renaming a house trims to 30 chars and empty restores the default',()=>{
  assert.equal(home.name.length,30);
  q.updateHomeDetails(home.id,'   ',members);
  assert.equal(home.name,q.homeDefaultName(home));
+});
+
+test('home tab lists all 11 fixed houses in number order',()=>{
+ const q=loadModel();
+ const entries=q.homeCardEntries().filter(entry=>entry.plot);
+ assert.equal(entries.length,11);
+ assert.equal(entries.map(entry=>entry.number).join(','),'1,2,3,4,5,6,7,8,9,10,11');
+ assert.equal(entries[0].name,'凪澄の家');
+ assert.equal(entries[1].name,'2番の家');
+ assert.equal(entries[4].name,'夜玖の家');
+ assert(entries.some(entry=>entry.members.length===0),'vacant houses are listed too');
+});
+
+test('home tab renders Space-format cards without management controls',()=>{
+ const q=loadModel();
+ q.renderHomeList();
+ const html=q.getPanelBody();
+ assert(html.includes('番号は街の地図にも表示されます。家を選ぶと、その家の中を覗けます。'));
+ assert(html.includes('地図で番号を見る'));
+ assert.equal((html.match(/class="homeCard"/g)||[]).length,11);
+ assert.equal((html.match(/⌂ 中を見る/g)||[]).length,11);
+ assert.equal((html.match(/名前を変更/g)||[]).length,11);
+ assert(html.includes('空き家'));
+ for(const forbidden of ['家の管理','お家探し','この家を削除','この場所へ引っ越す','入居者（0人でも保存できます）']){
+  assert(!html.includes(forbidden),forbidden+' is not in the home tab');
+ }
+});
+
+test('house number peek hides the list and returns to it',()=>{
+ const q=loadModel();
+ q.renderHomeList();
+ b.document.getElementById('openHouseNumberMap').onclick();
+ assert.equal(q.getHousePeek(),true);
+ b.document.getElementById('housePeekReturn').onclick();
+ assert.equal(q.getHousePeek(),false);
+ assert(q.getPanelBody().includes('地図で番号を見る'));
+});
+
+test('renaming a vacant house persists a custom name and empty restores default',()=>{
+ const q=loadModel();
+ const home=q.ensureHomeForPlot('east-south');
+ assert.equal(home.name,'11番の家');
+ q.renameHome(home,'  湖の見える家  ');
+ let entry=q.homeCardEntries().find(item=>item.plot?.id==='east-south');
+ assert.equal(entry.name,'湖の見える家');
+ assert.equal(entry.customName,'湖の見える家');
+ q.renameHome(home,'   ');
+ entry=q.homeCardEntries().find(item=>item.plot?.id==='east-south');
+ assert.equal(entry.name,'11番の家');
+ assert.equal(entry.customName,'');
+});
+
+test('resident edit home options cover all 11 houses',()=>{
+ const q=loadModel();
+ const html=q.residentHomeOptions(q.chars[0]);
+ assert.equal((html.match(/<option /g)||[]).length,11);
+ assert(html.includes('1番・凪澄の家'));
+ assert(html.includes('5番・夜玖の家'));
+ assert(html.includes('空き家'));
+ assert(!html.includes('入居者：凪澄'),'editing resident is excluded from occupant labels');
+});
+
+test('new residents move into the first vacant house',()=>{
+ const q=loadModel();
+ const expected=q.homeCardEntries().find(entry=>entry.plot&&entry.members.length===0);
+ const resident=q.addResident({name:'新規入居者'});
+ const home=q.getHomes()[resident.homeId];
+ assert.equal(home.mapPlotId,expected.plot.id);
+ const entrance=q.homeEntrance(home);
+ assert.equal(resident.x,entrance.x);
+ assert.equal(resident.y,entrance.y);
 });
 
 test('pause and speed persist in the save',()=>{
