@@ -280,12 +280,15 @@ test('door queue waiting cannot freeze a resident forever',()=>{
  assert(Math.hypot(a.x-gate.x,a.y-gate.y)>1,'resident at the door eventually moves');
 });
 
-test('pause and speed persist in the save',()=>{
+test('speed persists and pause is not offered',()=>{
  const q=loadModel();
- q.setPaused(true);q.setSpeed(9);
+ q.setSpeed(9);
  const data=JSON.parse(q.serializeCurrentSave());
- assert.equal(data.paused,true);
  assert.equal(data.speedMul,9);
+ const html=fs.readFileSync(require('path').join(__dirname,'..','index.html'),'utf8');
+ assert(!html.includes("paused?'Ⅱ'"),'speed button never shows pause');
+ assert(!html.includes('paused=true;speedMul=1'),'speed cycle never pauses');
+ assert(html.includes('.panel{overflow-x:hidden;touch-action:pan-y}'),'detail panels do not scroll sideways');
 });
 
 if(failures){console.error(failures+' failures');process.exit(1)}

@@ -13,6 +13,7 @@ Chromeの模擬旧セーブで初回案内、2人の残高と画像3枚のプレ
 ### Muse・ChatGPT 共同開発
 - 2026-12-30夜（Muse版）: 旧テストの読み込みをv3外部スクリプト構成（assets/v3/town.js・walk.js）に追随させ、セーブキー参照をv3用に更新。5番の既定名「夜玖の家」の欠落と、アバター削除後にavatarStored目印が残る不具合を修正。mobile-lifecycle／space-port／avatar-images／avatar-storage／backup-transfer／town-v25／town-v30 は通過（life-systemsは待ち合わせ再計画1件が不安定）。action-transitions／movement-regressions／painted-town／population-changes／save-recovery（1件）／stair-routing／traffic-and-panels（2件）／visual-navigation（1件）はv16時代の地形・座標前提が残り未通過で、v3地形に合わせた書き直しが必要。
 - 2026-12-31未明（Muse版）: 玄関の順番待ち（door queue）で待たされた住人が、待ち時間の逃げ道を通らず永久に止まる経路を修正。1.3秒以上待ったら低速で進む。回帰テスト追加、space-port通過。
+- 2026-12-31未明（Muse版）: 持ち主ちゃん指定で速度ボタンから停止を廃止（×1→×3→×9→×1、保存済みの停止状態も読み込み時に解除）。住人・関係などの詳細パネルは横スクロール禁止（overflow-x:hidden＋touch-action:pan-y）。
 - 次は08 住人管理・画像差し替え。09 住宅と家具、10 自律生活、11 関係、12 イベント、13 記録、14 街拡張、15 総合調整へ。先に実機の移行問題があれば優先。
 - 毎回最新のmainとこの文書を読み、担当範囲を明記。別ブランチで作業し、統合直前にmainの変更を再確認。特に index.html と保存処理の同時変更を避ける。コードと同じコミットでSTATUS.mdを更新し、今回の成果・制限、次の作業、全体計画を報告。
 - [移行時の開発用ソースと試験](https://github.com/shidorisoma/komichi-life/tree/8b964119b733b45793f2da514c0db8673114c44d/v3-life)は履歴。release.py の再生成でmainを上書きしない。試験用・個人用セーブはコミットしない。
