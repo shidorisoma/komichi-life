@@ -221,6 +221,8 @@ test('home interior sheet is visible with fallback canvas and two tabs',()=>{
  assert(src.includes('aspect-ratio:16/9'));
  assert(src.includes('height:clamp(280px,44dvh,440px)'));
  assert(src.includes('街に戻る'));
+ assert(src.includes('#world{position:absolute'),'fullscreen canvas rule is scoped to the world canvas');
+ assert(src.includes('#interiorCanvas{position:relative'),'interior canvas stays in scroll flow');
 });
 
 test('room illustration ladder prefers hobby, combo, empty, sleep, normal',()=>{
