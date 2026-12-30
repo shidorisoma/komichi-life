@@ -9,7 +9,7 @@ const storage={};const b={console:{...console,warn:noop},Math,Date,Set,Map,WeakM
 function loadModel(){
  for(const key of Object.keys(storage))delete storage[key];
  vm.createContext(b);
- const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
+ const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);b.qa.paintedTownArt.complete=true;b.qa.paintedTownArt.naturalWidth=1122;b.qa.paintedTownArt.naturalHeight=1402;return b.qa;
 }
 const assert=require('assert').strict;let failures=0;
@@ -188,6 +188,65 @@ test('new residents move into the first vacant house',()=>{
  const entrance=q.homeEntrance(home);
  assert.equal(resident.x,entrance.x);
  assert.equal(resident.y,entrance.y);
+});
+
+test('home interior sheet is visible with fallback canvas and two tabs',()=>{
+ const q=loadModel();
+ const homeId=q.householdForResident(q.chars[0]).homeId;
+ q.chars[0].personalDiaries=[
+  {day:0,time:'23:00',text:'一日目の日記'},
+  {day:2,time:'23:00',text:'三日目の日記'}
+ ];
+ const items=q.householdPurchasedItems(homeId);
+ items.push({name:'古い買い物',category:'雑貨',price:900,buyerId:q.chars[0].id,buyerName:q.chars[0].name,day:0,time:'12:00'});
+ items.push({name:'新しい買い物',category:'本',price:1200,buyerId:q.chars[0].id,buyerName:q.chars[0].name,day:2,time:'13:00'});
+ q.setInterior(homeId);
+ q.renderHomeSheet();
+ let html=q.getPanelBody();
+ assert(html.includes('id="interiorCanvas"'),'fallback interior canvas is in the sheet');
+ assert(html.includes('部屋の絵はまだ登録されていません'));
+ assert(!html.includes('homePills'),'no resident pills without a registered illustration');
+ assert.equal((html.match(/data-sheet-tab=/g)||[]).length,2,'diary/items two tabs only');
+ assert(!html.includes('メモ・部屋絵'),'no third memo tab');
+ assert(html.includes('<summary>間取りメモ</summary>'));
+ assert(html.indexOf('三日目の日記')<html.indexOf('一日目の日記'),'diaries newest first');
+ assert(/3日目（.）/.test(html),'diary heading has weekday');
+ q.setSheetTab('items');
+ q.renderHomeSheet();
+ html=q.getPanelBody();
+ assert(html.indexOf('新しい買い物')<html.indexOf('古い買い物'),'purchases newest first');
+ assert(html.includes('1,200円'));
+ const src=require('fs').readFileSync(require('path').join(__dirname,'..','index.html'),'utf8');
+ assert(!src.includes('.panel.homePanel{display:none'),'interior panel is not hidden by CSS');
+ assert(src.includes('aspect-ratio:16/9'));
+ assert(src.includes('height:52dvh'));
+ assert(src.includes('街に戻る'));
+});
+
+test('room illustration ladder prefers hobby, combo, empty, sleep, normal',()=>{
+ const q=loadModel();
+ const homeId=q.householdForResident(q.chars[0]).homeId;
+ const p=q.chars[0];
+ p.action='home';p.phaseState='staying';p.homeHobby={kind:'reading',room:'living',name:'読書'};
+ q.setRoomImages(homeId,{normal:'normal-img',sleep:'sleep-img',empty:'empty-img',['hobby:'+p.id]:'hobby-img'});
+ assert.equal(q.roomImageFor(homeId),'hobby-img');
+ p.homeHobby=null;
+ const comboKey='combo:awake';
+ q.setRoomImages(homeId,{normal:'normal-img',sleep:'sleep-img',empty:'empty-img',[comboKey]:'combo-img'});
+ assert.equal(q.roomImageFor(homeId),'combo-img');
+ q.setRoomImages(homeId,{normal:'normal-img',sleep:'sleep-img',empty:'empty-img'});
+ assert.equal(q.roomImageFor(homeId),'normal-img');
+ p.action='sleep';
+ assert.equal(q.roomImageFor(homeId),'sleep-img');
+ p.action='walk';p.phaseState='idle';
+ assert.equal(q.roomImageFor(homeId),'empty-img');
+ q.setInterior(homeId);
+ q.renderHomeSheet();
+ const html=q.getPanelBody();
+ assert(html.includes('class="homeVisual"'));
+ assert(html.includes('empty-img'));
+ assert(html.includes('homePills'));
+ assert(html.includes('今は誰もいません'));
 });
 
 test('pause and speed persist in the save',()=>{
