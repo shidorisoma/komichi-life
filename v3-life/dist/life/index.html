@@ -45,6 +45,36 @@
 .zoom{z-index:9}
 #app.interior-mode .zoom button:not(.speedBtn){display:none}
 #app.panel-overlay .zoom{display:none}
+</style><style>.imageStorage{padding:14px;margin:20px 0 6px;background:#f0eee1;border-radius:16px;font-size:14px;line-height:1.6}
+.imageStorage p{margin:6px 0}
+.imageStorage button:disabled{opacity:.55}
+#app .panel .actionBtn{white-space:normal;overflow-wrap:anywhere;min-height:44px}
+#app .panel input,#app .panel textarea,#app .panel select{font-size:16px;max-width:100%;min-width:0}
+#app .zoom button,#app .placeActions button{min-width:44px;min-height:44px}
+#app .zoom{padding:4px;gap:1px;right:max(8px,env(safe-area-inset-right))}
+@media(max-width:480px){
+ #app .top{width:94%;left:3%;gap:6px;padding:7px 10px}
+ #app .nav,#app .status{left:3%;width:94%}
+ #app .panel{top:calc(env(safe-area-inset-top) + 98px);padding:12px}
+ #app .panel .homeCardButtons .actionBtn{padding:8px 3px;font-size:14px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #app .top{top:4px;height:60px}
+ #app .panel{top:69px;bottom:calc(62px + env(safe-area-inset-bottom))}
+ #app .nav{bottom:env(safe-area-inset-bottom);height:58px}
+ #app .status{bottom:calc(61px + env(safe-area-inset-bottom));min-height:48px;padding:3px}
+ #app .zoom{top:68px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #app .topInfo{line-height:1.18}
+ #app .topInfo .place{font-size:16px}
+}
+@media(max-width:360px){
+ #app .top{gap:3px;padding:6px}
+ #app .placeActions button{padding:6px;font-size:11px}
+ #app .place{overflow:hidden;text-overflow:ellipsis}
+ #app .clock{font-size:11px;white-space:nowrap}
+}
 </style></head><body><div id="app"><canvas id="world"></canvas>
 <div class="top"><div class="sun">☀</div><div class="topInfo"><div class="place" id="placeTitle">街・統合試験</div><div class="weather" id="placeSubtitle">春のさんぽ日和</div><div class="clock" id="clock">15:25（火）</div><div class="placeActions" id="placeActions"></div></div></div>
 <div class="zoom"><button id="zin" aria-label="拡大">＋</button><button class="minus" id="zout" aria-label="縮小">－</button><button class="center" id="reset" aria-label="位置を戻す">⊙</button><button class="uiToggle" id="uiToggle" aria-label="下部メニューを隠す" title="住人表示とメニューを隠す">⌄</button><button class="speedBtn" id="speedBtn" aria-label="時間の速さ" title="時間の速さ">×1</button><button class="mapIcon" id="mapToggle" aria-label="地図">🗺️</button></div>
@@ -74,7 +104,9 @@ const layers=iso.objects.filter(o=>!o.id.startsWith('bridge')),crossings=iso.obj
 function paint(g,o){let a=iso.by.get(o.id).anchor;g.drawImage(art.get(o.id),town.origin.x+o.x-o.y-a.x,Math.round(town.origin.y+(o.x+o.y)/2-a.y))}
 let prepared=false;
 Promise.all(catalog.map(a=>new Promise((ok,no)=>{let im=new Image();im.onload=()=>{art.set(a.id,im);ok()};im.onerror=no;im.src=a.src}))).then(()=>{let g=floor.getContext('2d');for(let o of [...iso.ground,...crossings])paint(g,o);prepared=true});
+const renderedResidents=new Map();
 function isoDraw(){
+ renderedResidents.clear();
  ctx.clearRect(0,0,W,H);if(interiorHomeId){drawHomeInterior(interiorHomeId);return}
  ctx.fillStyle='#eaddc6';ctx.fillRect(0,0,W,H);if(!prepared)return;
  ctx.save();let scale=Math.min(W/2000,H/2800)*zoom;
@@ -90,7 +122,7 @@ function isoDraw(){
  else if(Math.abs(u-272)<9&&Math.abs(v-496)<32)q.y-=15*(1-((v-496)/32)**2);
  else if(Math.abs(v-688)<9&&Math.abs(u-528)<32)q.y-=7;
  if(staying&&p.action==='walk'&&[5,7].some(j=>Math.hypot(p.x-spot(j).x,p.y-spot(j).y)<2))return;
- labels.push(q);stack.push({z:seat?.owner?seat.owner.x+seat.owner.y+85:u+v,draw(){drawChar(q,i,false);p.spriteDir=q.spriteDir}})
+ renderedResidents.set(i,q);labels.push(q);stack.push({z:seat?.owner?seat.owner.x+seat.owner.y+85:u+v,draw(){drawChar(q,i,false);p.spriteDir=q.spriteDir}})
  });
  stack.sort((a,b)=>a.z-b.z).forEach(o=>o.draw());
  for(let o of crossings){ctx.save();local();let x=902+o.x-o.y,y=104+(o.x+o.y)/2,b=o.id.endsWith('y')?27:-27;ctx.beginPath();ctx.moveTo(x-55,y+4+b);ctx.lineTo(x+55,y+4-b);ctx.lineTo(x+55,y+60);ctx.lineTo(x-55,y+60);ctx.closePath();ctx.clip();paint(ctx,o);ctx.restore()}
@@ -124,6 +156,20 @@ function drawDoorNumbers(scale){
   ctx.fillStyle=active?'#8d4026':'#fff8ea';roundRect(-w/2,-h-23,w,25,10);ctx.fill();ctx.stroke();
   ctx.fillStyle=active?'#fff8ea':'#563826';ctx.textAlign='center';ctx.font='bold 13px sans-serif';ctx.fillText(numbers,0,-h-6);ctx.restore()
  }
+}
+function tappedResident(x,y){
+ const s=Math.min(W/2000,H/2800)*zoom;
+ let best=-1,score=Infinity;
+ for(const [i,q] of renderedResidents){
+  if(chars[i]?.id!==q.id)continue;
+  const dx=x-(W/2+(q.x+panX-950)*s),dy=y-(H/2+(q.y+panY-1350)*s);
+  const h=(q.phaseState==='staying'&&['bench','cafe','date'].includes(q.action)?49:65)*(q.scale||1);
+  const body=Math.hypot(dx,Math.max(0,-h*s-dy,dy));
+  const name=Math.hypot(dx,dy-35*s);
+  const d=Math.min(body,name);
+  if(d<=Math.max(22,23*s)&&d<score){score=d;best=i}
+ }
+ return best
 }
 
 // Rebuild only routes whose destinations changed with the map.
@@ -1159,10 +1205,95 @@ async function downloadSave(source){
   const blob=new Blob([text],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');
   link.href=url;link.download='komichi-life-trial-'+source+'-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
  }catch(error){showSaveWarning('書き出せませんでした。'+error.message)}
-}function renderSavePanel(){
+}// Only imported trial generations are candidates. Never touch the original, unprefixed keys.
+const sizeText=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KiB':(n/1048576).toFixed(2)+' MiB';
+function protectedSets(){
+ const keep=new Set(['',imageScope]);
+ if(importBusy||foreignSave||replaying||saveWritesBlocked||!saveReady)throw Error('busy');
+ for(const key of [SAVE_KEY,SAVE_BACKUP_KEY,SAVE_BEFORE_IMPORT_KEY]){
+  const raw=localStorage.getItem(key);
+  if(raw)keep.add(scopeOf(parseSaveData(raw)));
+  else if(key===SAVE_KEY)throw Error('missing save')
+ }
+ return keep
+}
+function imageInventory(remove=null){
+ const keep=protectedSets(),db=imageDb();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('images',remove?'readwrite':'readonly'),store=tx.objectStore('images');
+  const rows=[],stat={bytes:0,count:0,spare:0,keys:[]};
+  tx.onabort=()=>reject(Error('storage'));
+  tx.oncomplete=()=>resolve(stat);
+  const cursor=store.openCursor();
+  cursor.onsuccess=()=>{
+   const cur=cursor.result;
+   try{
+    if(cur){
+     const key=cur.key,match=typeof key==='string'&&key.match(/^(set-[a-f0-9-]{36}:)(?:avatar|standing|room):/);
+     if(typeof cur.value==='string'){
+      const bytes=new Blob([cur.value]).size;
+      stat.bytes+=bytes;stat.count++;
+      if(match&&!keep.has(match[1]))rows.push({key,scope:match[1],bytes})
+     }
+     cur.continue();return
+    }
+    const active=protectedSets();
+    for(const r of rows){
+     if(active.has(r.scope))continue;
+     stat.keys.push(r.key);stat.spare+=r.bytes
+    }
+    if(remove){
+     if(stat.spare!==remove.spare||JSON.stringify(stat.keys)!==JSON.stringify(remove.keys))throw Error('changed');
+     for(const key of stat.keys)store.delete(key)
+    }
+   }catch{tx.abort()}
+  }
+ })
+}
+function mountStorage(body){
+ const card=document.createElement('section');
+ card.className='imageStorage';
+ card.innerHTML='<strong>端末内の試験版画像</strong><p role="status">確認中…</p><button class="actionBtn" disabled>未使用の画像を整理</button>';
+ const message=card.querySelector('p'),button=card.querySelector('button');
+ body.appendChild(card);
+ async function refresh(prefix=''){
+  button.disabled=true;
+  try{
+   const data=await imageInventory();
+   message.textContent=prefix+'全体 '+data.count+'枚（'+sizeText(data.bytes)+'） ／ 未使用 '+data.keys.length+'枚（'+sizeText(data.spare)+'）。画像データの概算です。現在の街・予備・復元前の控えは残ります。';
+   button.disabled=!data.keys.length;
+   button.onclick=async()=>{
+    if(!confirm('どのセーブからも使われていない過去の復元画像を'+data.keys.length+'枚削除します。元に戻せません。続けますか？'))return;
+    button.disabled=true;
+    try{await imageInventory(data);await refresh('整理しました。')}
+    catch{await refresh('保存状況が変わったため整理を中止しました。')}
+   }
+  }catch{message.textContent='保存データを確認できないため、画像の整理を停止しています。'}
+ }
+ refresh()
+}
+async function saveRoomImage(homeId,variant,data){
+ try{
+  if(foreignSave||saveWritesBlocked||importBusy)throw Error('busy');
+  await new Promise((resolve,reject)=>{
+   const tx=imageDb().transaction('images','readwrite'),s=tx.objectStore('images');
+   tx.oncomplete=resolve;tx.onabort=()=>reject(Error('storage'));
+   if(data)s.put(data,roomImageKey(homeId,variant));else s.delete(roomImageKey(homeId,variant))
+  });
+  const room=ROOM_IMAGE_DATA[homeId]??={};
+  if(data)room[variant]=data;else delete room[variant];
+  if(interiorHomeId===homeId&&tab==='home')renderHomeSheet();
+  return true
+ }catch{
+  showSaveToast('部屋絵を変更できませんでした。保存状態と空き容量を確認してください。');
+  return false
+ }
+}
+
+function renderSavePanel(){
  const body=document.getElementById('panelBody');document.getElementById('panelTitle').textContent='試験版の保存・復旧';
  body.innerHTML='<button class="relationBack" id="savePanelBack" aria-label="住人一覧へ戻る">‹</button><p class="subtle">試験版の書き出しには部屋絵も含まれます（上限32MB）。旧本編の通常JSONには部屋絵が含まれません。本編からは「現在の街を書き出す」で保存したJSONを選んでください。試験版のファイルは本編に戻さないでください。</p><button class="actionBtn" id="exportCurrentSave">現在の街を画像込みで書き出す</button><button class="actionBtn" id="exportStoredSave">保存済みデータを書き出す</button><button class="actionBtn" id="exportBackupSave">予備データを書き出す</button><button class="actionBtn" id="exportBeforeImportSave">前回の復元前データを書き出す</button><div class="metricTitle">ファイルから復元</div><label class="subtle" for="importSaveFile">バックアップ（JSON）を選ぶ</label><input id="importSaveFile" type="file" accept=".json,application/json" style="width:100%;margin:10px 0"><div class="subtle" id="importSavePreview" role="status">ファイルを選ぶと内容を確認できます。復元すると現在の街を置き換えます。復元前の街も端末内に保管します。</div><button class="actionBtn" id="applySaveImport" disabled>この内容で復元して再読み込み</button>';
- document.getElementById('savePanelBack').onclick=renderResidentManager;
+ mountStorage(body);document.getElementById('savePanelBack').onclick=renderResidentManager;
  document.getElementById('exportCurrentSave').disabled=saveWritesBlocked;
  for(const [id,source] of [['exportCurrentSave','current'],['exportStoredSave','stored'],['exportBackupSave','backup'],['exportBeforeImportSave','beforeImport']])document.getElementById(id).onclick=()=>downloadSave(source);
  const input=document.getElementById('importSaveFile'),preview=document.getElementById('importSavePreview'),apply=document.getElementById('applySaveImport');let candidate=null,selection=0;apply.disabled=true;
@@ -1462,7 +1593,7 @@ window.addEventListener('pagehide',suspendGame);
 window.addEventListener('pageshow',resumeGame);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendGame();else resumeGame()});
 
-function resize(){dpr=Math.min(devicePixelRatio||1,2);W=c.clientWidth;H=c.clientHeight;c.width=W*dpr;c.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}new ResizeObserver(resize).observe(c);resize();
+function resize(){if(W&&H&&(W!==c.clientWidth||H!==c.clientHeight))clearPointerGesture();dpr=Math.min(devicePixelRatio||1,2);W=c.clientWidth;H=c.clientHeight;c.width=W*dpr;c.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}new ResizeObserver(resize).observe(c);resize();
 function poly(points,fill,stroke='#9e8b6c',lw=1){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}}
 function ellipse(x,y,rx,ry,fill){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill()}
 function flower(x,y,s=1){const colors=['#fff7dd','#f4a6a0','#f4cf59','#e9d9f3'];for(let j=0;j<5;j++){let a=j*Math.PI*2/5;ellipse(x+Math.cos(a)*3*s,y+Math.sin(a)*3*s,2.5*s,3*s,colors[(Math.floor(x+y)+j)%colors.length])}ellipse(x,y,2*s,2*s,'#d9a947')}
@@ -2250,16 +2381,6 @@ async function loadRoomImages(homeId){
   const scrollTop=panel.scrollTop;renderHomeSheet();panel.scrollTop=scrollTop;
  }
 }
-function saveRoomImage(homeId,variant,data){
- if(!ROOM_IMAGE_DATA[homeId])ROOM_IMAGE_DATA[homeId]={};
- if(data)ROOM_IMAGE_DATA[homeId][variant]=data;else delete ROOM_IMAGE_DATA[homeId][variant];
- if(AVATAR_IDB.ready){
-  try{
-   const store=AVATAR_IDB.db.transaction('images','readwrite').objectStore('images');
-   if(data)store.put(data,roomImageKey(homeId,variant));else store.delete(roomImageKey(homeId,variant));
-  }catch{}
- }
-}
 function processRoomImage(img){
  let maxSide=1280;
  for(let attempt=0;attempt<4;attempt++){
@@ -2385,10 +2506,10 @@ function renderHomeSheet(){
  body.querySelectorAll('.roomImageInput').forEach(input=>input.onchange=()=>{
   const file=input.files&&input.files[0];if(!file)return;
   const reader=new FileReader();
-  reader.onload=()=>{const img=new Image();img.onload=()=>{try{const data=processRoomImage(img);if(data){saveRoomImage(homeId,input.dataset.variant,data);renderHomeSheet()}}catch{}};img.src=String(reader.result||'')};
+  reader.onload=()=>{const img=new Image();img.onload=()=>{try{const data=processRoomImage(img);if(!data)throw Error();saveRoomImage(homeId,input.dataset.variant,data)}catch{showSaveToast('この画像を読み込めませんでした。')}};img.src=String(reader.result||'')};
   reader.readAsDataURL(file);
  });
- body.querySelectorAll('.roomImageClear').forEach(b=>b.onclick=()=>{saveRoomImage(homeId,b.dataset.variant,'');renderHomeSheet()});
+ body.querySelectorAll('.roomImageClear').forEach(b=>b.onclick=()=>{saveRoomImage(homeId,b.dataset.variant,'')});
 }
 setInterval(()=>{
  if(interiorHomeId&&tab==='home'&&!homeMemoOpen&&document.activeElement?.id!=='homeMemoInput'){
@@ -4571,7 +4692,7 @@ function rebasePointerGesture(){
  else gesture=null;
 }
 c.addEventListener('pointerdown',e=>{
- e.preventDefault();c.setPointerCapture(e.pointerId);const r=c.getBoundingClientRect(),pt={x:e.clientX-r.left,y:e.clientY-r.top,startX:e.clientX-r.left,startY:e.clientY-r.top};
+ e.preventDefault();try{c.setPointerCapture(e.pointerId)}catch{}const r=c.getBoundingClientRect(),pt={x:e.clientX-r.left,y:e.clientY-r.top,startX:e.clientX-r.left,startY:e.clientY-r.top};
  activePointers.set(e.pointerId,pt);
  if(activePointers.size===1)gesture={type:'tap',start:pt,moved:false,panX:interiorHomeId?interiorPanX:panX,panY:interiorHomeId?interiorPanY:panY,interior:!!interiorHomeId};else rebasePointerGesture();
 });
@@ -4597,7 +4718,7 @@ function finishPointer(e){
  if(!activePointers.has(e.pointerId))return;
  const pt=activePointers.get(e.pointerId),tap=e.type==='pointerup'&&activePointers.size===1&&gesture?.type==='tap'&&!gesture.moved&&!interiorHomeId;
  activePointers.delete(e.pointerId);rebasePointerGesture();
- if(tap){const w=screenToWorld(pt.x,pt.y);const i=chars.findIndex(p=>isOutdoorResident(p)&&Math.hypot(p.x-w.x,p.y-w.y)<48);if(i>=0)select(i)}
+ if(tap){const i=tappedResident(pt.x,pt.y);if(i>=0)select(i)}
 }
 c.addEventListener('pointerup',finishPointer);
 c.addEventListener('pointercancel',finishPointer);

@@ -19,7 +19,9 @@ const layers=iso.objects.filter(o=>!o.id.startsWith('bridge')),crossings=iso.obj
 function paint(g,o){let a=iso.by.get(o.id).anchor;g.drawImage(art.get(o.id),town.origin.x+o.x-o.y-a.x,Math.round(town.origin.y+(o.x+o.y)/2-a.y))}
 let prepared=false;
 Promise.all(catalog.map(a=>new Promise((ok,no)=>{let im=new Image();im.onload=()=>{art.set(a.id,im);ok()};im.onerror=no;im.src=a.src}))).then(()=>{let g=floor.getContext('2d');for(let o of [...iso.ground,...crossings])paint(g,o);prepared=true});
+const renderedResidents=new Map();
 function isoDraw(){
+ renderedResidents.clear();
  ctx.clearRect(0,0,W,H);if(interiorHomeId){drawHomeInterior(interiorHomeId);return}
  ctx.fillStyle='#eaddc6';ctx.fillRect(0,0,W,H);if(!prepared)return;
  ctx.save();let scale=Math.min(W/2000,H/2800)*zoom;
@@ -35,7 +37,7 @@ function isoDraw(){
  else if(Math.abs(u-272)<9&&Math.abs(v-496)<32)q.y-=15*(1-((v-496)/32)**2);
  else if(Math.abs(v-688)<9&&Math.abs(u-528)<32)q.y-=7;
  if(staying&&p.action==='walk'&&[5,7].some(j=>Math.hypot(p.x-spot(j).x,p.y-spot(j).y)<2))return;
- labels.push(q);stack.push({z:seat?.owner?seat.owner.x+seat.owner.y+85:u+v,draw(){drawChar(q,i,false);p.spriteDir=q.spriteDir}})
+ renderedResidents.set(i,q);labels.push(q);stack.push({z:seat?.owner?seat.owner.x+seat.owner.y+85:u+v,draw(){drawChar(q,i,false);p.spriteDir=q.spriteDir}})
  });
  stack.sort((a,b)=>a.z-b.z).forEach(o=>o.draw());
  for(let o of crossings){ctx.save();local();let x=902+o.x-o.y,y=104+(o.x+o.y)/2,b=o.id.endsWith('y')?27:-27;ctx.beginPath();ctx.moveTo(x-55,y+4+b);ctx.lineTo(x+55,y+4-b);ctx.lineTo(x+55,y+60);ctx.lineTo(x-55,y+60);ctx.closePath();ctx.clip();paint(ctx,o);ctx.restore()}
@@ -69,4 +71,18 @@ function drawDoorNumbers(scale){
   ctx.fillStyle=active?'#8d4026':'#fff8ea';roundRect(-w/2,-h-23,w,25,10);ctx.fill();ctx.stroke();
   ctx.fillStyle=active?'#fff8ea':'#563826';ctx.textAlign='center';ctx.font='bold 13px sans-serif';ctx.fillText(numbers,0,-h-6);ctx.restore()
  }
+}
+function tappedResident(x,y){
+ const s=Math.min(W/2000,H/2800)*zoom;
+ let best=-1,score=Infinity;
+ for(const [i,q] of renderedResidents){
+  if(chars[i]?.id!==q.id)continue;
+  const dx=x-(W/2+(q.x+panX-950)*s),dy=y-(H/2+(q.y+panY-1350)*s);
+  const h=(q.phaseState==='staying'&&['bench','cafe','date'].includes(q.action)?49:65)*(q.scale||1);
+  const body=Math.hypot(dx,Math.max(0,-h*s-dy,dy));
+  const name=Math.hypot(dx,dy-35*s);
+  const d=Math.min(body,name);
+  if(d<=Math.max(22,23*s)&&d<score){score=d;best=i}
+ }
+ return best
 }

@@ -10,7 +10,7 @@ js=r"""
   let red=image('red'),green=image('green'),stage=location.hash;
   paused=true;
   if(!stage){
-   saveRoomImage('home','normal',red);
+   verify(await saveRoomImage('home','normal',red),'room save');
    const data=JSON.parse(await portable(serializeCurrentSave(true)));
    verify(data.roomImages.some(r=>r.image===red),'export');
    data.roomImages=['normal','sleep','empty','hobby:nagisumi','combo:awake/sleep'].map(variant=>({home:'home',variant,image:green}));

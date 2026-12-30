@@ -1,0 +1,30 @@
+.imageStorage{padding:14px;margin:20px 0 6px;background:#f0eee1;border-radius:16px;font-size:14px;line-height:1.6}
+.imageStorage p{margin:6px 0}
+.imageStorage button:disabled{opacity:.55}
+#app .panel .actionBtn{white-space:normal;overflow-wrap:anywhere;min-height:44px}
+#app .panel input,#app .panel textarea,#app .panel select{font-size:16px;max-width:100%;min-width:0}
+#app .zoom button,#app .placeActions button{min-width:44px;min-height:44px}
+#app .zoom{padding:4px;gap:1px;right:max(8px,env(safe-area-inset-right))}
+@media(max-width:480px){
+ #app .top{width:94%;left:3%;gap:6px;padding:7px 10px}
+ #app .nav,#app .status{left:3%;width:94%}
+ #app .panel{top:calc(env(safe-area-inset-top) + 98px);padding:12px}
+ #app .panel .homeCardButtons .actionBtn{padding:8px 3px;font-size:14px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #app .top{top:4px;height:60px}
+ #app .panel{top:69px;bottom:calc(62px + env(safe-area-inset-bottom))}
+ #app .nav{bottom:env(safe-area-inset-bottom);height:58px}
+ #app .status{bottom:calc(61px + env(safe-area-inset-bottom));min-height:48px;padding:3px}
+ #app .zoom{top:68px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #app .topInfo{line-height:1.18}
+ #app .topInfo .place{font-size:16px}
+}
+@media(max-width:360px){
+ #app .top{gap:3px;padding:6px}
+ #app .placeActions button{padding:6px;font-size:11px}
+ #app .place{overflow:hidden;text-overflow:ellipsis}
+ #app .clock{font-size:11px;white-space:nowrap}
+}

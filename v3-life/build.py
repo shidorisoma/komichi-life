@@ -130,9 +130,19 @@ patch("return rows.join('\\n')","rows.splice(1,0,'アイコン '+rs.filter(p=>p.
 patch("現在の街を書き出す</button>","現在の街を画像込みで書き出す</button>")
 patch("試験版専用です。本編からは","試験版の書き出しには部屋絵も含まれます（上限32MB）。旧本編の通常JSONには部屋絵が含まれません。本編からは")
 patch("r.onsuccess=()=>{synced[p.id]=p[field]}","const value=p[field];store.transaction.oncomplete=()=>{synced[p.id]=value}")
-Path('dist/life/index.html').write_text(s)
 # Keep this read-only helper outside the trial's hosted files.
 helpers=Path('images.js').read_text().split('async function restoreImages')[0].replace('db=imageDb()', 'db')
 helpers=helpers[:helpers.index('function imageDb()')]+helpers[helpers.index('function readImages'):]
 helpers+="\nfunction checkPortable"+Path('migration.js').read_text().split('function checkPortable')[1]
 Path('legacy-export.html').write_text(Path('legacy-template.html').read_text().replace('// HELPERS',helpers))
+patch('</head>', '<style>'+Path('mobile.css').read_text()+'</style></head>')
+patch('function renderSavePanel(){',Path('storage.js').read_text()+'\nfunction renderSavePanel(){')
+patch("document.getElementById('savePanelBack').onclick=renderResidentManager;", "mountStorage(body);document.getElementById('savePanelBack').onclick=renderResidentManager;")
+patch("const w=screenToWorld(pt.x,pt.y);const i=chars.findIndex(p=>isOutdoorResident(p)&&Math.hypot(p.x-w.x,p.y-w.y)<48);","const i=tappedResident(pt.x,pt.y);")
+patch("e.preventDefault();c.setPointerCapture(e.pointerId);","e.preventDefault();try{c.setPointerCapture(e.pointerId)}catch{}")
+start=s.index('function saveRoomImage(homeId,variant,data){',s.index('async function loadRoomImages('))
+s=s[:start]+s[s.index('function processRoomImage(img)',start):]
+patch('if(data){saveRoomImage(homeId,input.dataset.variant,data);renderHomeSheet()}}catch{}',"""if(!data)throw Error();saveRoomImage(homeId,input.dataset.variant,data)}catch{showSaveToast('この画像を読み込めませんでした。')}""")
+patch("saveRoomImage(homeId,b.dataset.variant,'');renderHomeSheet()", "saveRoomImage(homeId,b.dataset.variant,'')")
+patch('function resize(){dpr=', 'function resize(){if(W&&H&&(W!==c.clientWidth||H!==c.clientHeight))clearPointerGesture();dpr=')
+Path('dist/life/index.html').write_text(s)
