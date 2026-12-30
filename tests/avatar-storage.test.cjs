@@ -1,15 +1,15 @@
 const fs=require('fs'),vm=require('vm'),noop=()=>{};
-const src=fs.readFileSync(require('path').join(__dirname,'..','index.html'),'utf8').split('<script>')[1].split('</script>')[0];new Function(src);
+const src=['assets/v3/town.js','assets/v3/walk.js'].map(f=>fs.readFileSync(require('path').join(__dirname,'..',f),'utf8').replace('const catalog=','var catalog=')).join('\n')+'\n'+fs.readFileSync(require('path').join(__dirname,'..','index.html'),'utf8').split('<script>')[1].split('</script>')[0];new Function(src);
 const ctx=new Proxy({measureText:s=>({width:s.length*7}),createPattern:()=>({setTransform:noop}),createLinearGradient:()=>({addColorStop:noop}),createRadialGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]||noop,set:(o,k,v)=>(o[k]=v,true)});
 const els=new Map();function el(id){if(!els.has(id))els.set(id,{id,clientWidth:390,clientHeight:844,style:{},classList:{toggle:noop,add:noop,remove:noop,contains:()=>false},getContext:()=>ctx,addEventListener:noop,setAttribute:noop,querySelectorAll:()=>[],querySelector:()=>el('child'),appendChild:noop});return els.get(id)}
 // Minimal in-memory IndexedDB good enough for the game's wrapper.
 const idbData=new Map();
 function fakeReq(exec){const r={result:undefined,error:null,onsuccess:null,onerror:null};queueMicrotask(()=>{try{r.result=exec();if(r.onsuccess)r.onsuccess()}catch(e){r.error=e;if(r.onerror)r.onerror()}});return r}
-const fakeDb={createObjectStore:()=>({}),transaction:()=>({objectStore:()=>({get:k=>fakeReq(()=>idbData.get(k)),put:(v,k)=>fakeReq(()=>{idbData.set(k,v);return k}),delete:k=>fakeReq(()=>{idbData.delete(k)})})})};
+const fakeDb={createObjectStore:()=>({}),transaction:()=>{const tx={oncomplete:null,objectStore:()=>({transaction:tx,get:k=>fakeReq(()=>idbData.get(k)),put:(v,k)=>{const r=fakeReq(()=>{idbData.set(k,v);return k});queueMicrotask(()=>queueMicrotask(()=>{if(tx.oncomplete)tx.oncomplete()}));return r},delete:k=>fakeReq(()=>{idbData.delete(k)})})};return tx}};
 const fakeIndexedDB={open:()=>{const r={result:fakeDb,error:null,onsuccess:null,onerror:null,onupgradeneeded:null};queueMicrotask(()=>{if(r.onupgradeneeded)r.onupgradeneeded();if(r.onsuccess)r.onsuccess()});return r}};
 let storage={};
 const b={console,Math,Date,Set,Map,WeakMap,JSON,Number,String,Object,Array,Promise,Infinity,performance:{now:()=>0},document:{getElementById:el,createElement:()=>el('created'),querySelectorAll:()=>[],querySelector:()=>el('query'),addEventListener:noop,body:el('body')},window:{addEventListener:noop},localStorage:{getItem:k=>storage[k]||null,setItem:(k,v)=>{storage[k]=String(v)},removeItem:k=>{delete storage[k]}},indexedDB:fakeIndexedDB,Image:class{constructor(){this.complete=false}},ResizeObserver:class{observe(){}},devicePixelRatio:1,requestAnimationFrame:noop,setInterval:noop,setTimeout:noop,clearTimeout:noop,DOMMatrix:class{scale(){return this}},alert:noop,confirm:()=>true};
-const KEY='komichi-life-save-v1';
+const KEY='komichi-life-v3-save-v1';
 function loadModel(){
  vm.createContext(b);
  const exported='globalThis.qa={chars,saveGame,serializeCurrentSave,rehydrateAvatarText,ready:()=>AVATAR_IDB.ready};})();';

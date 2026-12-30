@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),noop=()=>{};
-const src=fs.readFileSync(require('path').join(__dirname,'..','index.html'),'utf8').split('<script>')[1].split('</script>')[0];new Function(src);
+const src=['assets/v3/town.js','assets/v3/walk.js'].map(f=>fs.readFileSync(require('path').join(__dirname,'..',f),'utf8').replace('const catalog=','var catalog=')).join('\n')+'\n'+fs.readFileSync(require('path').join(__dirname,'..','index.html'),'utf8').split('<script>')[1].split('</script>')[0];new Function(src);
 const ctx=new Proxy({measureText:s=>({width:s.length*7}),createPattern:()=>({setTransform:noop}),createLinearGradient:()=>({addColorStop:noop}),createRadialGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]||noop,set:(o,k,v)=>(o[k]=v,true)});
 const els=new Map();function el(id){if(!els.has(id))els.set(id,{id,clientWidth:390,clientHeight:844,style:{},classList:{toggle:noop,add:noop,remove:noop,contains:()=>false},getContext:()=>ctx,addEventListener:noop,setAttribute:noop,querySelectorAll:()=>[],querySelector:()=>el('child'),appendChild:noop});return els.get(id)};
 const storage={};const b={console,Math,Date,Set,Map,WeakMap,JSON,Number,String,Object,Array,Infinity,performance:{now:()=>0},document:{getElementById:el,createElement:()=>el('created'),querySelectorAll:()=>[],querySelector:()=>el('query'),addEventListener:noop,body:el('body')},window:{addEventListener:noop},localStorage:{getItem:k=>storage[k]||null,setItem:(k,v)=>storage[k]=v},Image:class{constructor(){this.complete=false}},ResizeObserver:class{observe(){}},devicePixelRatio:1,requestAnimationFrame:noop,setInterval:noop,setTimeout:noop,clearTimeout:noop,DOMMatrix:class{scale(){return this}},alert:noop,confirm:()=>true};
@@ -21,7 +21,7 @@ for(const [x,y,action] of targets){
  const end=q.artPoint(x,y);Object.assign(p,{x:start.x,y:start.y,tx:end.x,ty:end.y,action,phaseState:'moving'});
  assert(q.roadRoute(p.x,p.y,p.tx,p.ty,null,p).length>=2,'Unreachable scene destination '+x+','+y);
 }
-const originalSave=JSON.parse(storage['komichi-life-save-v1']);
+const originalSave=JSON.parse(storage['komichi-life-v3-save-v1']);
 for(const id of Object.keys(q.homes))delete q.homes[id];
 for(const plot of q.residentialPlots){const id='test-'+plot.id;q.homes[id]={...plot,id,mapPlotId:plot.id,layoutKey:'2LDK'}}q.syncHomePlaces();
 for(const h of Object.values(q.homes)){
@@ -50,12 +50,12 @@ legacy.clock={hour:12,minute:34,day:4,calendarDay:19};legacy.view={zoom:2,panX:5
 legacy.residents[0].name='保存済み住人';legacy.residents[0].money=24680;
 Object.values(legacy.furnitureWorld.homes).forEach((h,i)=>{h.x=140+i*180;h.y=419;h.mapLayoutVersion=9});
 const expectedIds=legacy.residents.map(p=>p.id),expectedHomes=Object.keys(legacy.furnitureWorld.homes),furnitureCount=legacy.furnitureWorld.furniture.length;
-storage['komichi-life-save-v1']=JSON.stringify(legacy);const restored=loadModel();
+storage['komichi-life-v3-save-v1']=JSON.stringify(legacy);const restored=loadModel();
 assert.equal(restored.chars[0].name,'保存済み住人');assert.equal(restored.chars[0].money,24680);
 assert.equal(restored.hour,12);assert.equal(restored.minute,34);assert.equal(restored.calendarDay,19);
 assert.equal(JSON.stringify(restored.chars.map(p=>p.id)),JSON.stringify(expectedIds));
 assert.equal(JSON.stringify(Object.keys(restored.homes)),JSON.stringify(expectedHomes));
-assert.equal(JSON.parse(storage['komichi-life-save-v1']).furnitureWorld.furniture.length,furnitureCount);
+assert.equal(JSON.parse(storage['komichi-life-v3-save-v1']).furnitureWorld.furniture.length,furnitureCount);
 assert.equal(restored.zoom,1);assert.equal(restored.panX,0);assert.equal(restored.panY,0);
 console.log('PASS: clear roads, 10 destinations, 11 two-way home approaches, plaza separation, foreground rendering and legacy save migration');
 

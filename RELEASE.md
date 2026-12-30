@@ -1,6 +1,6 @@
 # こみちライフ v3.0　本編と復旧手順
 
-2026-12-30 切替。旧版の復旧点は backup/before-v3-3c7aea5。旧 main は 3c7aea5037b77c1042eac1218087bfadc19f517c。開発用は integration/komichi-v3-life の v3-life/、配信用候補は release/v3-life-rc1。配信候補の index.html は生成物。両ブランチをまとめて main にマージしない。移行後の正本は本編側のコードと STATUS.md。旧候補の再生成で移行後の修正を上書きしない。
+2026-12-30 切替。旧版の復旧点はコミット 3c7aea5037b77c1042eac1218087bfadc19f517c（旧 main。backup/integration/release ブランチはGitHub上に無く、mainの履歴から辿る）。配信候補の index.html は生成物。両ブランチをまとめて main にマージしない。移行後の正本は本編側のコードと STATUS.md。旧候補の再生成で移行後の修正を上書きしない。
 
 ## 再現
 開発用ブランチの v3-life で、基準の main と同じ index.html、assets/sprites-data.js が親にある状態で実行する。出力先は存在しないディレクトリを指定する。

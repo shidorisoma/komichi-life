@@ -371,7 +371,7 @@ function homeNumber(home){return home&&PLOT_NUMBER[home.mapPlotId]?PLOT_NUMBER[h
 function homeDefaultName(home){
  const number=PLOT_NUMBER[home?.mapPlotId]||PLOT_NUMBER[home?.id];
  if(number===1)return '凪澄の家';
- 
+ if(number===5)return '夜玖の家';
  return number?number+'番の家':'住居';
 }
 function normalizeHomeName(home){
@@ -2702,7 +2702,7 @@ function syncImageToIdb(p,field,prefix,synced){
    if(synced[p.id]===p[field])return;
    const r=store.put(p[field],key);const value=p[field];store.transaction.oncomplete=()=>{synced[p.id]=value};r.onerror=()=>{};
   }else if(synced[p.id]){
-   const r=store.delete(key);r.onsuccess=()=>{delete synced[p.id]};r.onerror=()=>{};
+   const r=store.delete(key);r.onsuccess=()=>{delete synced[p.id];delete p[field==='avatarImage'?'avatarStored':'standingStored']};r.onerror=()=>{};
   }
  }catch{}
 }

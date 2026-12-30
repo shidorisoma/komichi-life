@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),noop=()=>{};
-const src=fs.readFileSync(require('path').join(__dirname,'..','index.html'),'utf8').split('<script>')[1].split('</script>')[0];new Function(src);
+const src=['assets/v3/town.js','assets/v3/walk.js'].map(f=>fs.readFileSync(require('path').join(__dirname,'..',f),'utf8').replace('const catalog=','var catalog=')).join('\n')+'\n'+fs.readFileSync(require('path').join(__dirname,'..','index.html'),'utf8').split('<script>')[1].split('</script>')[0];new Function(src);
 const ctx=new Proxy({measureText:s=>({width:s.length*7}),createPattern:()=>({setTransform:noop}),createLinearGradient:()=>({addColorStop:noop}),createRadialGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]||noop,set:(o,k,v)=>(o[k]=v,true)});
 const els=new Map();function el(id){if(!els.has(id))els.set(id,{id,clientWidth:390,clientHeight:844,style:{},classList:{toggle:noop,add:noop,remove:noop,contains:()=>false},getContext:()=>ctx,addEventListener:noop,setAttribute:noop,querySelectorAll:()=>[],querySelector:()=>el('child'),appendChild:noop});return els.get(id)};
 let testNow=0;const windowEvents={};let failWrites=false,failBackupWrites=false,quotaBytes=0;const storage={};const b={console:{...console,warn:noop},Math,Date,Set,Map,WeakMap,JSON,Number,String,Object,Array,Infinity,performance:{now:()=>testNow},document:{getElementById:el,createElement:()=>el('created'),querySelectorAll:()=>[],querySelector:()=>el('query'),addEventListener:noop,body:el('body')},window:{addEventListener:(name,fn)=>windowEvents[name]=fn},localStorage:{getItem:k=>storage[k]||null,setItem:(k,v)=>{if(failWrites||(failBackupWrites&&k.endsWith('.backup')))throw Error('QuotaExceededError');if(quotaBytes>0){let total=v.length;for(const k2 of Object.keys(storage))if(k2!==k)total+=storage[k2].length;if(total>quotaBytes)throw Error('QuotaExceededError')}storage[k]=v},removeItem:k=>{delete storage[k]}},Image:class{constructor(){this.complete=false}},ResizeObserver:class{observe(){}},devicePixelRatio:1,requestAnimationFrame:noop,setInterval:noop,setTimeout:noop,clearTimeout:noop,DOMMatrix:class{scale(){return this}},alert:noop,confirm:()=>true};
@@ -15,7 +15,7 @@ function loadModel(preserve=false){
 }
 const assert=require('assert').strict;let failures=0;
 function test(name,fn){try{failWrites=false;failBackupWrites=false;fn();console.log('PASS',name)}catch(e){failures++;console.error('FAIL',name,e.message)}}
-const key='komichi-life-save-v1';
+const key='komichi-life-v3-save-v1';
 function baseline(){loadModel();return JSON.parse(storage[key])}
 test('corrupt primary save is preserved when no recovery exists',()=>{for(const k of Object.keys(storage))delete storage[k];storage[key]='{broken';const q=loadModel(true);q.saveGame();assert.equal(storage[key],'{broken');});
 test('a future save version is never overwritten by an older game',()=>{const data=baseline();data.version=99;const raw=JSON.stringify(data);storage[key]=raw;const q=loadModel(true);q.saveGame();assert(storage[key]===raw,'Original save was overwritten');});

@@ -6,11 +6,12 @@
 
 ## 2026-12-30　工程07 v3.0 本編切替（ChatGPT）
 
-main の index.html、assets/v3/town.js（素材・配置）、assets/v3/walk.js（経路）、assets/sprites-data.js（従来の住人画像）が本編。旧マップの記録は履歴として下に残す。旧版の復旧点は backup/before-v3-3c7aea5。[配信・切り戻し](RELEASE.md)を参照。
+main の index.html、assets/v3/town.js（素材・配置）、assets/v3/walk.js（経路）、assets/sprites-data.js（従来の住人画像）が本編。旧マップの記録は履歴として下に残す。旧版の復旧点はコミット3c7aea5（ブランチはGitHub上に無い）。[配信・切り戻し](RELEASE.md)を参照。
 
 Chromeの模擬旧セーブで初回案内、2人の残高と画像3枚のプレビュー、移行と再起動を確認。統合、転送、交差、座席、9人7日間、旧版復帰、競合テストを実施。実際のiPhone内データは各端末で初回確認が必要。11戸で玄関5か所を共用。引っ越し前のセーブは保持。旧版で新しい進行は読めない。
 
 ### Muse・ChatGPT 共同開発
+- 2026-12-30夜（Muse版）: 旧テストの読み込みをv3外部スクリプト構成（assets/v3/town.js・walk.js）に追随させ、セーブキー参照をv3用に更新。5番の既定名「夜玖の家」の欠落と、アバター削除後にavatarStored目印が残る不具合を修正。mobile-lifecycle／space-port／avatar-images／avatar-storage／backup-transfer／town-v25／town-v30 は通過（life-systemsは待ち合わせ再計画1件が不安定）。action-transitions／movement-regressions／painted-town／population-changes／save-recovery（1件）／stair-routing／traffic-and-panels（2件）／visual-navigation（1件）はv16時代の地形・座標前提が残り未通過で、v3地形に合わせた書き直しが必要。
 - 次は08 住人管理・画像差し替え。09 住宅と家具、10 自律生活、11 関係、12 イベント、13 記録、14 街拡張、15 総合調整へ。先に実機の移行問題があれば優先。
 - 毎回最新のmainとこの文書を読み、担当範囲を明記。別ブランチで作業し、統合直前にmainの変更を再確認。特に index.html と保存処理の同時変更を避ける。コードと同じコミットでSTATUS.mdを更新し、今回の成果・制限、次の作業、全体計画を報告。
 - [移行時の開発用ソースと試験](https://github.com/shidorisoma/komichi-life/tree/8b964119b733b45793f2da514c0db8673114c44d/v3-life)は履歴。release.py の再生成でmainを上書きしない。試験用・個人用セーブはコミットしない。
