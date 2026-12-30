@@ -6,7 +6,7 @@ const storage={};const b={console:{...console,warn:noop},Math,Date,Set,Map,WeakM
 function loadModel(){
  for(const key of Object.keys(storage))delete storage[key];
  vm.createContext(b);
- const exported='globalThis.qa={chars,addResident,buyFurniture,moveFurniture,canResidentUseFurniture,getFurniture:()=>furniture,furnitureCatalog,relationshipFor,evaluateRelationshipPromotions,relationshipThresholds,addDiary,writePersonalDiary,startSocialVisit,tryReplanSocialVisit,cancelSocialVisit,PAINTED_WALK_SPOTS,paintedTownArt,householdForResident,parsePairInstruction,relationTypeStances,stanceToward,relationGainFactors,typeSceneFor,RELATION_TYPE_OPTIONS,tickLife,tryAutoTreat,completeWork,getTreat:()=>({by:sharedGoalTreatBy,mode:sharedGoalTreatMode}),setDay:v=>{calendarDay=v},getSharedGoal:()=>({goal:sharedGoal,pairId:sharedGoalPairId,kind:sharedGoalKind}),getCafeSeats:()=>CAFE_SEATS,getMemories:()=>memories,getRelationships:()=>relationships,setClock:(h,m)=>{hour=h;minute=m},getDiary:()=>diary};})();';
+ const exported='globalThis.qa={chars,addResident,buyFurniture,moveFurniture,canResidentUseFurniture,getFurniture:()=>furniture,furnitureCatalog,relationshipFor,evaluateRelationshipPromotions,relationshipThresholds,addDiary,residentDiaryHtml,startSocialVisit,tryReplanSocialVisit,cancelSocialVisit,PAINTED_WALK_SPOTS,paintedTownArt,householdForResident,parsePairInstruction,relationTypeStances,stanceToward,relationGainFactors,typeSceneFor,RELATION_TYPE_OPTIONS,tickLife,tryAutoTreat,completeWork,getTreat:()=>({by:sharedGoalTreatBy,mode:sharedGoalTreatMode}),setDay:v=>{calendarDay=v},getSharedGoal:()=>({goal:sharedGoal,pairId:sharedGoalPairId,kind:sharedGoalKind}),getCafeSeats:()=>CAFE_SEATS,getMemories:()=>memories,getRelationships:()=>relationships,setClock:(h,m)=>{hour=h;minute=m},getDiary:()=>diary};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);b.qa.paintedTownArt.complete=true;b.qa.paintedTownArt.naturalWidth=1122;b.qa.paintedTownArt.naturalHeight=1402;return b.qa;
 }
 const assert=require('assert').strict;let failures=0;
@@ -87,23 +87,21 @@ test('best friend is capped at one per resident and locked pairs never promote',
  assert.equal(r3.status,'知り合い','a manually locked pair is exempt from auto-promotion');
 });
 
-// --- Personal diary: one entry per resident per day, newest kept to 30.
-test('a personal diary entry is written once per day from the objective log',()=>{
- const q=loadModel(),p=q.chars[0];
+// --- Per-resident log: the diary tab shows only that resident's objective log.
+test('resident log shows only entries naming that resident',()=>{
+ const q=loadModel(),p=q.chars[0],other=q.chars[1];
  q.addDiary(p.name+'は街を散歩した。');
- q.writePersonalDiary(p);
- assert.equal(p.personalDiaries.length,1);
- assert(p.personalDiaries[0].text.length>0);
- q.writePersonalDiary(p);
- assert.equal(p.personalDiaries.length,1,'the same day never writes twice');
+ q.addDiary(other.name+'は商店で買い物をした（800円）。');
+ const html=q.residentDiaryHtml(p);
+ assert(html.includes('街を散歩した'));
+ assert(!html.includes('商店で買い物'),'other resident entries excluded');
+ assert(html.includes(p.name+'のログ'));
 });
-test('personal diaries keep only the newest 30 entries',()=>{
- const q=loadModel(),p=q.chars[0];
- p.personalDiaries=Array.from({length:30},(_,i)=>({day:1000-i,time:'21:00',text:'過去の日記'+i}));
- p.lastDiaryDay=-1;
- q.writePersonalDiary(p);
- assert.equal(p.personalDiaries.length,30);
- assert.equal(p.personalDiaries[0].day,p.personalDiaries[0].day);
+test('no character diary is generated anymore',()=>{
+ const fs=require('fs'),path=require('path');
+ const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ assert(!html.includes('writePersonalDiary(p);'),'diary generation calls removed');
+ assert(!html.includes('日記の文体'),'diary style field removed from edit form');
 });
 
 // --- Social re-planning: a stuck rendezvous moves to a free spot instead of

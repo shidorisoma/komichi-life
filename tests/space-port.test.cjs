@@ -47,7 +47,7 @@ test('replaying one day advances clock, diaries and life',()=>{
  assert.equal(clock.hour,15);assert.equal(clock.minute,25);
  for(const p of q.chars){
   assert(Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.money),p.name+' stays valid');
-  assert((p.personalDiaries||[]).length>=1,p.name+' wrote a diary');
+  assert(q.getDiary().some(d=>d.text.includes(p.name)),p.name+' has log entries');
  }
 });
 
@@ -193,10 +193,9 @@ test('new residents move into the first vacant house',()=>{
 test('home interior sheet is visible with fallback canvas and two tabs',()=>{
  const q=loadModel();
  const homeId=q.householdForResident(q.chars[0]).homeId;
- q.chars[0].personalDiaries=[
-  {day:0,time:'23:00',text:'一日目の日記'},
-  {day:2,time:'23:00',text:'三日目の日記'}
- ];
+ q.setClock(23,0,0);q.addDiary(q.chars[0].name+'は街を散歩した。');
+ q.setClock(23,0,2);q.addDiary(q.chars[0].name+'は商店で本を買った（1,200円）。');
+ q.addDiary('関係ない住人の記録。');
  const items=q.householdPurchasedItems(homeId);
  items.push({name:'古い買い物',category:'雑貨',price:900,buyerId:q.chars[0].id,buyerName:q.chars[0].name,day:0,time:'12:00'});
  items.push({name:'新しい買い物',category:'本',price:1200,buyerId:q.chars[0].id,buyerName:q.chars[0].name,day:2,time:'13:00'});
@@ -209,8 +208,10 @@ test('home interior sheet is visible with fallback canvas and two tabs',()=>{
  assert.equal((html.match(/data-sheet-tab=/g)||[]).length,2,'diary/items two tabs only');
  assert(!html.includes('メモ・部屋絵'),'no third memo tab');
  assert(html.includes('<summary>間取りメモ</summary>'));
- assert(html.indexOf('三日目の日記')<html.indexOf('一日目の日記'),'diaries newest first');
- assert(/3日目（.）/.test(html),'diary heading has weekday');
+ assert(html.indexOf('商店で本を買った')<html.indexOf('街を散歩した'),'per-resident log newest first');
+ assert(!html.includes('関係ない住人の記録'),'other residents logs are excluded');
+ assert(html.includes(q.chars[0].name+'のログ'),'log heading per resident');
+ assert(/3日目（.）/.test(html),'log heading has weekday');
  q.setSheetTab('items');
  q.renderHomeSheet();
  html=q.getPanelBody();
@@ -278,6 +279,13 @@ test('door queue waiting cannot freeze a resident forever',()=>{
  Object.assign(b,{x:gate.x+10,y:gate.y,phaseState:'moving'});
  for(let i=0;i<60;i++)q.trafficStep(.08);
  assert(Math.hypot(a.x-gate.x,a.y-gate.y)>1,'resident at the door eventually moves');
+});
+
+test('residents stopping at the same spot keep their distance',()=>{
+ const q=loadModel(),[a,b]=q.chars;
+ assert(q.setAction(a,0,'walk',929,1353,'go','rest','stand',10000));
+ assert(q.setAction(b,1,'walk',929,1353,'go','rest','stand',10000));
+ assert(Math.hypot(a.tx-b.tx,a.ty-b.ty)>=30,'destinations are not collapsed onto one point');
 });
 
 test('speed persists and pause is not offered',()=>{
