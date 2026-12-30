@@ -1,0 +1,18 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>komichi-life 街素材 v2.5</title>
+<style>body{font:15px system-ui,sans-serif;background:#f8f0e2;color:#53412e;margin:0;padding:24px}main{max-width:1000px;margin:auto}h1{font-size:26px}h2{font-size:20px;margin-top:32px}p{line-height:1.6}canvas{width:100%;max-width:960px;image-rendering:pixelated;border:1px solid #aa986d;border-radius:12px;background:#95b356}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px}.item{background:#fffaf3;border:1px solid #dac9ae;border-radius:8px;overflow:hidden}.img{height:145px;background:#a5bf66;display:flex;align-items:end;justify-content:center;padding:8px}.img img{max-width:100%;max-height:100%;object-fit:contain;image-rendering:pixelated}.item div:last-child{padding:8px;font-size:12px}.item b{display:block;margin-bottom:4px}code{font-size:11px;overflow-wrap:anywhere}</style>
+<main><h1>街素材 v2.5</h1><p>個別PNG・32px基準タイル・温かみのある中間カラー。配置確認用の独立プレビュー（本編とは未接続）。</p><canvas width="640" height="384" id="scene"></canvas><div id="items"></div></main>
+<script type=module>
+const c=await (await fetch('catalog.json')).json(), names={terrain:'地面',water:'水辺',buildings:'建物',vegetation:'植物',furniture:'屋外家具',elevation:'高低差'}, index=new Map(c.assets.map(a=>[a.id,a])), images=new Map;
+await Promise.all(c.assets.map(a=>new Promise((res,rej)=>{let im=new Image;im.onload=()=>{images.set(a.id,im);res()};im.onerror=rej;im.src=a.file})));
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
+const tile=(id,x,y)=>ctx.drawImage(images.get(id),x*32,y*32);
+const spr=(id,x,y)=>{let a=index.get(id);ctx.drawImage(images.get(id),x-a.anchor.x,y-a.anchor.y)};
+for(let y=0;y<12;y++)for(let x=0;x<20;x++)tile('grass-'+((x+3*y)%4),x,y);
+for(let x=0;x<20;x++)tile('road-'+(x===0?'2':x===19?'8':x===4||x===10?'b':'a'),x,7);
+for(const x of [4,10])for(let y=5;y<7;y++)tile('road-'+(y===5?'4':'5'),x,y);
+for(let y=8;y<12;y++)for(let x=15;x<20;x++){let m=(y===8?1:0)|(x===15?8:0);tile(m?'shore-'+m.toString(16):'water-0',x,y)}
+let objects=[['house-small',144,163],['cafe',336,163],['tree-large',515,166],['tree-spring',80,338],['bench-double',235,291],['lamp-straight',272,217],['planter-wide',385,308],['tree-green',436,342],['flowers-white',127,270],['flowers-pink',91,290],['shrub',557,192],['umbrella-table',400,191]];
+objects.sort((a,b)=>a[2]-b[2]);for(const a of objects)spr(...a);
+const root=document.getElementById('items');
+for(const [group,title] of Object.entries(names)){let h=document.createElement('h2');h.textContent=title;root.append(h);let grid=document.createElement('div');grid.className='grid';root.append(grid);for(const a of c.assets.filter(x=>x.group===group)){let el=document.createElement('article');el.className='item';let frame=document.createElement('div');frame.className='img';let im=document.createElement('img');im.src=a.file;im.alt=a.label;im.style.width=Math.min(a.size[0]*2,144)+'px';frame.append(im);let info=document.createElement('div');let b=document.createElement('b');b.textContent=a.label;let code=document.createElement('code');code.textContent=a.id+' · '+a.size.join('×');info.append(b,code);el.append(frame,info);grid.append(el)}}
+</script>
