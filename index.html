@@ -96,12 +96,13 @@ const walkable=[],reachable=iso.field(iso.places[0].i);
 for(let n=0;n<reachable.length;n++)if(reachable[n]>=0)walkable.push(n);
 function snap(x,y){
  let [u,v]=uv(x,y),i=iso.idx(u,v);
- if(reachable[i]>=0&&u>=0&&u<832)return i;
+ if(reachable[i]>=0&&u>=0&&u<832&&v>=0&&v<1280)return i;
  let best=Infinity,r=iso.places[16].i;
  for(let n of walkable){let [a,b]=iso.point(n),d=(u-a)**2+(v-b)**2;if(d<best){best=d;r=n}}
  return r
 }
 const nodeXY=i=>xy(...iso.point(i)),spot=i=>nodeXY(iso.places[i].i);
+const HOME_SPOT=[0,1,2,3,4,22,23,24,25,26,27];
 function isoRoute(x,y,X,Y){
  let start=snap(x,y),end=snap(X,Y);
  return [{x,y},nodeXY(start),...lanePath(start,end)]
@@ -115,9 +116,9 @@ function isoDraw(){
  renderedResidents.clear();
  ctx.clearRect(0,0,W,H);if(interiorHomeId){drawHomeInterior(interiorHomeId);return}
  ctx.fillStyle='#eaddc6';ctx.fillRect(0,0,W,H);if(!prepared)return;
- ctx.save();let scale=Math.min(W/2000,H/2800)*zoom;
+ ctx.save();let scale=Math.min(W/2470,H/3380)*zoom;
  ctx.translate(W/2,H/2);ctx.scale(scale,scale);ctx.translate(panX-950,panY-1350);
- function local(){ctx.translate(950,1350);ctx.scale(K,K);ctx.translate(-888,-500)}
+ function local(){ctx.translate(950,1350);ctx.scale(K,K);ctx.translate(-1096,-604)}
  ctx.save();local();ctx.imageSmoothingEnabled=false;ctx.drawImage(floor,0,0);ctx.restore();
  let stack=layers.map(o=>({z:o.x+o.y,draw(){ctx.save();local();paint(ctx,o);ctx.restore()}})),labels=[];
  chars.forEach((p,i)=>{
@@ -127,6 +128,8 @@ function isoDraw(){
  if(seat?.seat){Object.assign(q,xy(...seat.seat));q.y+=p.action==='bench'?-12:0}
  else if(Math.abs(u-272)<9&&Math.abs(v-496)<32)q.y-=15*(1-((v-496)/32)**2);
  else if(Math.abs(v-688)<9&&Math.abs(u-528)<32)q.y-=7;
+  else if(Math.abs(v-976)<9&&Math.abs(u-528)<32)q.y-=7;
+  else if(Math.abs(v-1200)<9&&Math.abs(u-528)<32)q.y-=7;
  if(staying&&p.action==='walk'&&[5,7].some(j=>Math.hypot(p.x-spot(j).x,p.y-spot(j).y)<2))return;
  renderedResidents.set(i,q);labels.push(q);stack.push({z:seat?.owner?seat.owner.x+seat.owner.y+85:u+v,draw(){drawChar(q,i,false);p.spriteDir=q.spriteDir}})
  });
@@ -141,11 +144,11 @@ let peekCamera=null,focusDoor=-1;
 function showDoors(number=0){
  if(!peekCamera)peekCamera={zoom,panX,panY};
  interiorHomeId='';homeListOpen=false;editingHomeKey='';houseNumberView=true;
- focusDoor=number?(number-1)%5:-1;
- const a=spot(0),b=spot(4),middle=focusDoor<0?{x:(a.x+b.x)/2,y:(a.y+b.y)/2}:spot(focusDoor);
+ focusDoor=number?number-1:-1;
+ const doors=HOME_SPOT.map(i=>spot(i)),a={x:Math.min(...doors.map(p=>p.x)),y:Math.min(...doors.map(p=>p.y))},b={x:Math.max(...doors.map(p=>p.x)),y:Math.max(...doors.map(p=>p.y))},middle=focusDoor<0?{x:(a.x+b.x)/2,y:(a.y+b.y)/2}:doors[focusDoor];
  panX=950-middle.x;panY=1350-middle.y+110;
  const fit=Math.min((W-116)/(b.x-a.x),H*.48/(b.y-a.y+180));
- zoom=focusDoor<0?Math.min(5.5,fit/Math.min(W/2000,H/2800)):4;
+ zoom=focusDoor<0?Math.min(5.5,fit/Math.min(W/2470,H/3380)):4;
  document.getElementById('panel').classList.remove('show');updateHousePeekButton();drawWorld()
 }
 function endPeek(){
@@ -153,9 +156,9 @@ function endPeek(){
  focusDoor=-1;houseNumberView=false
 }
 function drawDoorNumbers(scale){
- for(let i=0;i<5;i++){
-  const p=spot(i),active=i===focusDoor;
-  const numbers=[i+1,i+6,i+11].filter(n=>n<=11).join('・');
+ for(let i=0;i<11;i++){
+  const p=spot(HOME_SPOT[i]),active=i===focusDoor;
+  const numbers=String(i+1);
   ctx.save();ctx.translate(p.x,p.y);ctx.scale(1/scale,1/scale);
   const h=34+Math.min(42,scale*68)+(i%2?0:W<500?74:35),w=i===0?74:54;
   ctx.strokeStyle='#845732';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(0,-h);ctx.lineTo(0,0);ctx.stroke();
@@ -164,7 +167,7 @@ function drawDoorNumbers(scale){
  }
 }
 function tappedResident(x,y){
- const s=Math.min(W/2000,H/2800)*zoom;
+ const s=Math.min(W/2470,H/3380)*zoom;
  let best=-1,score=Infinity;
  for(const [i,q] of renderedResidents){
   if(chars[i]?.id!==q.id)continue;
@@ -276,11 +279,11 @@ function migrateShift(p,i){
 }
 function importSummary(checked){
  const d=checked.data,rs=d.residents||d.chars,clock=d.clock;
- const rows=[(d.townLayoutRevision===301?'新しい街':'旧マップ')+' ／ 住人 '+rs.length+'人 ／ 住宅 '+checked.homes+'戸'];
+ const rows=[(d.townLayoutRevision>=301?'新しい街':'旧マップ')+' ／ 住人 '+rs.length+'人 ／ 住宅 '+checked.homes+'戸'];
  if(clock)rows.push((Number(clock.calendarDay||0)+1)+'日目 '+[clock.hour,clock.minute].map(n=>String(n||0).padStart(2,'0')).join(':'));
  for(const p of rs)rows.push(String(p.name||'住人').slice(0,32)+'　'+(Number.isFinite(p.money)?p.money.toLocaleString('ja-JP')+'円':'所持金未設定'));
  rows.push('関係 '+Object.keys(d.relationships||{}).length+'組 ／ ログ '+(d.diary?.length||0)+'件 ／ 思い出 '+(d.memories?.length||0)+'件');
- if(d.townLayoutRevision!==301)rows.push('屋外の座標は新しい街に合わせます。散歩や着席は再開時に選び直します。');
+ if(d.townLayoutRevision!==TOWN_LAYOUT_REVISION)rows.push('屋外の座標は新しい街に合わせます。散歩や着席は再開時に選び直します。');
  rows.push('復元すると現在の街を置き換えます。旧版のファイルには部屋絵が含まれない場合があります。');
  rows.splice(1,0,'アイコン '+rs.filter(p=>p.avatarImage).length+'枚 ／ 立ち絵 '+rs.filter(p=>p.standingImage).length+'枚 ／ 部屋絵 '+(d.roomImages?.length||0)+'枚');return rows.join('\n')
 }
@@ -333,7 +336,7 @@ const ROAD_CLEARANCE_PROBE={id:'road-clearance-probe',x:-10000,y:-10000,action:'
 const SAVE_BACKUP_KEY=SAVE_KEY+'.backup';
 const SAVE_BEFORE_IMPORT_KEY=SAVE_KEY+'.before-import';
 let foreignSave=false,saveWritesBlocked=false,saveReady=false,loadedSaveData=null,saveWarningMessage='';
-const TOWN_LAYOUT_REVISION=301;let previousTownRevision=0;
+const TOWN_LAYOUT_REVISION=302;let previousTownRevision=0;
 // 家具・住居データ。購入者、所有者、利用者、設置場所を独立して管理する。
 const furnitureCatalog={
  bed:{id:'bed',name:'ベッド',price:1800,rooms:['bedroom'],actions:['sleep','rest'],capacity:2,ownership:'household',unique:'household',size:{w:2,h:2}},
@@ -361,7 +364,7 @@ const homeLayoutCatalog={
 // Staggered house plots for a storybook hillside rather than a geometric grid.
 const residentialPlots=PAINTED_PLOTS.map(plot=>({...plot,...artPoint(...plot.anchor)}));
 const PLOT_NUMBER={'north-west':1,'north-center':2,'south-west':3,'south-center':4,'pergola-home':5,'south-east':6,'garden-home':7,'lake-home':8,'center-west-home':9,'east-grand':10,'east-south':11};
-residentialPlots.forEach(p=>Object.assign(p,spot((PLOT_NUMBER[p.id]-1)%5)));
+residentialPlots.forEach(p=>Object.assign(p,spot(HOME_SPOT[PLOT_NUMBER[p.id]-1])));
 const locs={cafe:6,shop:5,bookshop:7,plaza:16,'bench-river':12,'bench-path':8,bridge:19,'flower-west':14,'flower-east':17,'flower-south':20,'wisteria-walk':16};
 places.forEach(p=>{if(p.id in locs)Object.assign(p,spot(locs[p.id]))});
 PAINTED_WALK_SPOTS.forEach((p,i)=>Object.assign(p,i===7?xy(384,176):i===0?xy(480,380):spot([16,16,20,17,19,18,19,1][i])));
@@ -587,7 +590,7 @@ function renderHomeList(){
    :'<div class="homeCardButtons" style="grid-template-columns:1fr 1fr 1.2fr"><button class="actionBtn homeLocate" data-n="'+entry.number+'">玄関へ</button><button class="actionBtn homeEnterButton" data-key="'+escapeHtml(entry.key)+'">⌂ 中を見る</button><button class="actionBtn homeRenameButton" data-key="'+escapeHtml(entry.key)+'">名前を変更</button></div>';
   return '<div class="homeCard"><div class="homeCardHead"><span class="homeNumberBadge">'+badge+'</span><span class="homeCardName">'+escapeHtml(entry.name)+'</span></div><div class="homeCardResidents">'+residents+'</div>'+action+'</div>';
  }).join('');
- body.innerHTML='<p class="homesIntro">この街では11戸で5つの玄関を共用しています。家を選ぶと、その家の中を覗けます。</p><button class="actionBtn homesMapButton" id="openHouseNumberMap">地図で番号を見る</button>'+cards;
+ body.innerHTML='<p class="homesIntro">この街には11軒の家があり、それぞれに玄関があります。家を選ぶと、その家の中を覗けます。</p><button class="actionBtn homesMapButton" id="openHouseNumberMap">地図で番号を見る</button>'+cards;
  if(panelEl)panelEl.scrollTop=scrollTop;
  document.getElementById('openHouseNumberMap').onclick=()=>{
   showDoors();
@@ -634,7 +637,7 @@ function ensureFurnitureWorld(saved){
  });
  // 住宅配置v6：住人が現在所属していない保存済み住宅も含め、全住宅を新しい街区へ配置。
  // homes全件を対象にしないと、空き家や旧世帯の家だけ旧位置に残ってしまう。
- const homeLayoutVersion=301;
+ const homeLayoutVersion=302;
  const allHomes=Object.values(homes);
  const plotById=new Map(residentialPlots.map(plot=>[plot.id,plot]));
  const occupiedPlots=new Set();
@@ -1317,7 +1320,7 @@ async function inspectLegacy(){
   catch(error){if(error.message==='unsupported-save')throw Error('この保存形式には対応していません。旧版で確認してください。')}
  }
  if(!source)throw Error('旧版の街を読み込めません。元の端末とブラウザを確認してください。');
- if(data.imageScope||data.townLayoutRevision===301)throw Error('旧版用のデータではありません。');
+ if(data.imageScope||data.townLayoutRevision>=301)throw Error('旧版用のデータではありません。');
  const db=await openOld();
  try{
   const json=await portable(raw,db);
@@ -3100,7 +3103,7 @@ function curvedRoadEdge(a,b,resident){
  return refined;
 }
 function homeFacing(home){return 1}
-function homeEntrance(home){return home?spot(((PLOT_NUMBER[home.mapPlotId]||1)-1)%5):null}
+function homeEntrance(home){return home?spot(HOME_SPOT[(PLOT_NUMBER[home.mapPlotId]||1)-1]):null}
 function homeApproachPoints(home){return [homeEntrance(home)]}
 
 
@@ -3320,7 +3323,7 @@ function roadRouteImpl(fromX,fromY,toX,toY,destinationHome=null,resident=null){
 const REPLAY_ROUTE_CACHE=new Map();
 
 function roadRoute(x,y,X,Y){return isoRoute(x,y,X,Y)}
-if(previousTownRevision!==TOWN_LAYOUT_REVISION){zoom=3.25;panX=105;panY=90}
+if(previousTownRevision!==TOWN_LAYOUT_REVISION){zoom=2.6;panX=315;panY=-198}
 chars.forEach((p,i)=>{
  if(['home','sleep'].includes(p.action)&&p.phaseState==='staying'){let h=homeEntrance(homes[householdForResident(p).homeId]);Object.assign(p,h,{tx:h.x,ty:h.y});return}
  if(p.action==='workOutside'){Object.assign(p,TOWN_EXIT_WAYPOINTS[3]);return}
@@ -4608,7 +4611,7 @@ function lanePath(start,end){
  }
  return out
 }
-const gates=Array.from({length:8},(_,i)=>spot(i)),insideQueue=new WeakSet();
+const gates=[...HOME_SPOT,5,6,7].map(i=>spot(i)),insideQueue=new WeakSet();
 function stepResidents(dt){
  // The offline clock sends whole seconds. Use the same motion limit as a live frame.
  while(dt>1e-8){const h=Math.min(dt,.08);trafficStep(h);dt-=h}
@@ -4773,7 +4776,7 @@ function select(i){if(!chars[i])return;selected=i;if(!interiorHomeId){panX=950-c
 });
 
 const activePointers=new Map();let gesture=null;
-function screenToWorld(x,y){const fit=Math.min(W/2000,H/2800),scale=fit*zoom;return{x:(x-W/2)/scale+950-panX,y:(y-H/2)/scale+1350-panY}}
+function screenToWorld(x,y){const fit=Math.min(W/2470,H/3380),scale=fit*zoom;return{x:(x-W/2)/scale+950-panX,y:(y-H/2)/scale+1350-panY}}
 function pointerMid(){const pts=[...activePointers.values()];return{x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2}}
 function pointerDistance(){const pts=[...activePointers.values()];return Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y)}
 function clearPointerGesture(){
@@ -4798,12 +4801,12 @@ c.addEventListener('pointermove',e=>{
   if(Math.hypot(dx,dy)>8)gesture.moved=true;
   if(gesture.moved){
    if(gesture.interior){interiorPanX=gesture.panX+dx;interiorPanY=gesture.panY+dy}
-   else{const scale=Math.min(W/2000,H/2800)*zoom;panX=gesture.panX+dx/scale;panY=gesture.panY+dy/scale}
+   else{const scale=Math.min(W/2470,H/3380)*zoom;panX=gesture.panX+dx/scale;panY=gesture.panY+dy/scale}
    drawWorld();
   }
  }
  if(activePointers.size>=2&&(gesture?.type==='map'||gesture?.type==='interior')){
-  const mid=pointerMid(),dist=Math.max(20,pointerDistance()),fit=gesture.type==='interior'?Math.min(W/900,H/1400)*1.05:Math.min(W/2000,H/2800),nextZoom=Math.max(.65,Math.min(5.5,gesture.zoom*dist/Math.max(20,gesture.distance))),scale=fit*nextZoom;
+  const mid=pointerMid(),dist=Math.max(20,pointerDistance()),fit=gesture.type==='interior'?Math.min(W/900,H/1400)*1.05:Math.min(W/2470,H/3380),nextZoom=Math.max(.65,Math.min(5.5,gesture.zoom*dist/Math.max(20,gesture.distance))),scale=fit*nextZoom;
   if(gesture.type==='interior'){interiorZoom=nextZoom;interiorPanX=mid.x-W/2-(gesture.mid.x-W/2)*nextZoom/gesture.zoom+gesture.panX*nextZoom/gesture.zoom;interiorPanY=mid.y-H/2-(gesture.mid.y-H/2)*nextZoom/gesture.zoom+gesture.panY*nextZoom/gesture.zoom}
   else{zoom=nextZoom;panX=(mid.x-W/2)/scale-gesture.world.x+950;panY=(mid.y-H/2)/scale-gesture.world.y+1350}
   drawWorld();

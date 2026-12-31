@@ -9,7 +9,7 @@ const storage={};const b={console:{...console,warn:noop},Math,Date,Set,Map,WeakM
 function loadModel(){
  for(const key of Object.keys(storage))delete storage[key];
  vm.createContext(b);
- const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
+ const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,residentialPlots,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);b.qa.paintedTownArt.complete=true;b.qa.paintedTownArt.naturalWidth=1122;b.qa.paintedTownArt.naturalHeight=1402;return b.qa;
 }
 const assert=require('assert').strict;let failures=0;
@@ -134,7 +134,7 @@ test('home tab renders Space-format cards without management controls',()=>{
  const q=loadModel();
  q.renderHomeList();
  const html=q.getPanelBody();
- assert(html.includes('この街では11戸で5つの玄関を共用しています。家を選ぶと、その家の中を覗けます。'));
+ assert(html.includes('この街には11軒の家があり、それぞれに玄関があります。家を選ぶと、その家の中を覗けます。'));
  assert(html.includes('地図で番号を見る'));
  assert.equal((html.match(/class="homeCard"/g)||[]).length,11);
  assert.equal((html.match(/⌂ 中を見る/g)||[]).length,11);
@@ -311,6 +311,22 @@ test('speed persists and pause is not offered',()=>{
  assert(!html.includes("paused?'Ⅱ'"),'speed button never shows pause');
  assert(!html.includes('paused=true;speedMul=1'),'speed cycle never pauses');
  assert(html.includes('.panel{overflow-x:hidden;touch-action:pan-y}'),'detail panels do not scroll sideways');
+});
+
+test('expanded town has 11 house buildings with 11 reachable doors',()=>{
+ const q=loadModel();
+ const houses=q.iso.objects.filter(o=>o.id.startsWith('house-'));
+ assert.equal(houses.length,11,'11 house buildings are drawn');
+ const kinds=new Set(houses.map(o=>o.id));
+ for(const id of ['house-blue','house-green','house-terracotta'])assert(kinds.has(id),id+' is placed');
+ assert.equal(q.HOME_SPOT.length,11);
+ const doors=q.HOME_SPOT.map(i=>q.iso.places[i]);
+ assert(doors.every(p=>p.door),'every house spot is a door');
+ assert.equal(new Set(doors.map(p=>p.i)).size,11,'doors are distinct');
+ for(const door of doors)for(const target of [5,6,7])q.iso.path(door.i,q.iso.places[target].i);
+ const entrances=q.residentialPlots.map(plot=>q.homeEntrance({mapPlotId:plot.id}));
+ assert.equal(new Set(entrances.map(p=>p.x+','+p.y)).size,11,'each plot has its own entrance');
+ assert.equal(q.gates.length,14,'door queue covers 11 houses plus shop/cafe/bookshop');
 });
 
 if(failures){console.error(failures+' failures');process.exit(1)}
