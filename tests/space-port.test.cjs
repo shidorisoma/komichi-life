@@ -9,7 +9,7 @@ const storage={};const b={console:{...console,warn:noop},Math,Date,Set,Map,WeakM
 function loadModel(){
  for(const key of Object.keys(storage))delete storage[key];
  vm.createContext(b);
- const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,POND,pondDist,backdropScatter,STREAM,streamV,streamHalf,waterDist,vegClearOfWater,layers,crossings,residentialPlots,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
+ const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,POND,pondDist,backdropScatter,STREAM,streamV,streamHalf,streamDist,waterDist,vegClearOfWater,layers,crossings,residentialPlots,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);b.qa.paintedTownArt.complete=true;b.qa.paintedTownArt.naturalWidth=1122;b.qa.paintedTownArt.naturalHeight=1402;return b.qa;
 }
 const assert=require('assert').strict;let failures=0;
@@ -369,23 +369,26 @@ test('undeveloped backdrop and pond stay outside the walkable town',()=>{
  // Stream links the town river (u=512) to the pond, crossing the east road
  // on a plank bridge; it is drawn only, so routes above still pass.
  assert(q.STREAM.fromU<=532&&q.STREAM.toU>q.POND.u-q.POND.ru,'stream runs from the river into the pond');
- assert(Math.abs(q.streamV(q.STREAM.bridgeU)-640)<20,'bridge sits where the stream crosses the east road');
+ assert(q.streamV(q.STREAM.bridgeU)===656,'bridge sits where the tile-row stream crosses the east road');
  assert(html.includes('imageSmoothingEnabled=false')&&html.includes('createImageData'),'pond is baked pixel by pixel at shore-tile dot density');
  assert(html.includes('0x4c,0x9c,0xba')&&html.includes('0xe5,0xcd,0xb6'),'pond palette is sampled from the shore tiles');
  assert(html.includes('function waterDist'),'water is the union of river, stream and pond');
  // Confluence stays inside its banks: grass west of the river, the
  // grass corners beside the stream mouth and the road south of the
  // stream are not water, while river, stream and pond centres are.
- assert(q.waterDist(500,640)>0,'no water west of the river bank');
+ assert(q.waterDist(500,656)>0,'no water west of the river bank');
  assert(q.waterDist(545,615)>0&&q.waterDist(560,620)>0,'no water on the grass corners by the stream mouth');
- assert(q.waterDist(600,680)>0,'no water on the road south of the stream');
- assert(q.waterDist(527,640)<0&&q.waterDist(600,q.streamV(600))<0&&q.waterDist(q.POND.u,q.POND.v)<0,'river, stream and pond centres are water');
+ assert(q.waterDist(600,688)>0,'no water on the road south of the stream');
+ assert(q.waterDist(527,656)<0&&q.waterDist(600,q.streamV(600))<0&&q.waterDist(q.POND.u,q.POND.v)<0,'river, stream and pond centres are water');
  assert(!html.includes('createLinearGradient(0,0,0,380)'),'smooth pond gradient is gone');
- // No protruding round cap at the mouth: the stream tapers to nothing
- // inside the river, so just east of the bank the water is narrower
- // than the full stream and the bank corners stay dry.
- assert(q.streamHalf(512)===0&&q.streamHalf(600)===q.STREAM.half,'stream mouth tapers inside the river');
- assert(q.waterDist(540,622)>0&&q.waterDist(540,658)>0,'no round cap bulging past the east bank');
+ // T-junction tile: the stream is one straight tile row (v 640..672,
+ // the shore-a row at (512,640)) at full width from the river eastward,
+ // so the confluence has square grid-aligned corners and no wedge or
+ // round head protrudes past the bank.
+ assert(q.STREAM.v-q.STREAM.half===640&&q.STREAM.v+q.STREAM.half===672,'stream occupies exactly one tile row');
+ assert(q.streamHalf(512)===q.STREAM.half&&q.streamHalf(600)===q.STREAM.half,'stream arm is full width from the river');
+ assert(q.waterDist(540,641)<0&&q.waterDist(540,671)<0,'stream arm fills its tile row east of the bank');
+ assert(q.waterDist(540,639)>0&&q.waterDist(540,673)>0&&q.waterDist(560,632)>0&&q.waterDist(560,680)>0,'no wedge or round head past the east bank');
  // Bridges are repainted above the pond/stream sprite, so the wooden
  // bridge is not cut off by the water layer.
  assert(html.includes('drawImage(pondCanvas,pondBox.x,pondBox.y);for(let o of crossings)paint(ctx,o)'),'bridges draw above the water sprite');
@@ -397,6 +400,10 @@ test('undeveloped backdrop and pond stay outside the walkable town',()=>{
  for(const o of drawn)assert(q.vegClearOfWater(o),'drawn vegetation clears the water: '+o.id+' '+o.x+','+o.y);
  for(const o of scatter)assert(q.vegClearOfWater(o),'scatter clears the water and bridges: '+o.id+' '+o.x+','+o.y);
  assert(!drawn.some(o=>o.id==='tree-large'&&o.x===792&&o.y===747),'tree over the stone bridge is gone');
+ // The two green trees east of the bench / stone bridge are felled:
+ // the town placement at (790,560) and the pond-ring tree at (840,640).
+ assert(!drawn.some(o=>o.id==='tree-green'&&o.x===790&&o.y===560),'tree east of the bench is felled');
+ assert(!q.vegClearOfWater({id:'tree-green',x:840,y:640}),'pond-ring tree by the stream mouth is felled');
 });
 
 if(failures){console.error(failures+' failures');process.exit(1)}

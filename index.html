@@ -116,21 +116,26 @@ const POND={u:1080,v:640,ru:200,rv:260};
 // Stream feeding the pond from the town river (vertical reach at u=512).
 // Drawn only: it crosses the east road at u=736 under a small plank bridge,
 // and never touches walkability, spots or routes.
-const STREAM={fromU:528,toU:920,v:640,half:17,bridgeU:736};
-function streamV(u){return STREAM.v+14*Math.sin((u-STREAM.fromU)/(STREAM.toU-STREAM.fromU)*Math.PI)}
-// The stream narrows to nothing inside the river and reaches full width
-// east of the bank, so the mouth melts into the river instead of bulging
-// out as a round cap past the east bank.
-function streamHalf(u){const t=Math.min(1,Math.max(0,(u-512)/56));return STREAM.half*Math.sqrt(t)}
+const STREAM={fromU:512,toU:920,v:656,half:16,bridgeU:736};
+function streamV(u){return STREAM.v}
+// The stream is a straight tile-row channel (v 640..672, exactly one
+// 32px tile row, the same row as the shore-a tile at (512,640)), so the
+// confluence is a T-junction tile fitted into the grid: the river runs
+// through, the stream arm leaves east at full width, and no wedge or
+// round head protrudes past the bank.
+function streamHalf(u){return STREAM.half}
+function streamDist(u,v){
+ const dx=Math.max(STREAM.fromU-u,u-STREAM.toU),dy=Math.abs(v-STREAM.v)-STREAM.half;
+ return Math.hypot(Math.max(dx,0),Math.max(dy,0))+Math.min(Math.max(dx,dy),0);
+}
 function pondDist(u,v){return Math.hypot((u-POND.u)/POND.ru,(v-POND.v)/POND.rv)}
 // Signed distance to the union of river + stream + pond water (negative
 // inside). The river water strip measured from the shore-a tiles is
-// u 520..535; the tapered stream mouth makes the confluence a natural Y
-// with no protruding cap and no water spilling onto grass or road.
+// u 520..535; the stream is the tile-row rectangle above, so the union
+// is a clean T at the confluence with square, grid-aligned corners.
 function waterDist(u,v){
  const dRiver=Math.max(520-u,u-535);
- const cu=Math.min(Math.max(u,512),STREAM.toU);
- const dStream=Math.hypot(u-cu,v-streamV(cu))-streamHalf(cu);
+ const dStream=streamDist(u,v);
  const t=Math.atan2((v-POND.v)/POND.rv,(u-POND.u)/POND.ru);
  const wob=1+.05*Math.sin(3*t+1.3)+.04*Math.sin(5*t+.5);
  const dPond=(pondDist(u,v)/wob-1)*100;
@@ -144,11 +149,11 @@ const VEG_IDS=/^(tree-|shrub|flowers-|lavender|sunflower)/;
 function vegClearOfWater(o){
  if(!VEG_IDS.test(o.id))return true;
  const tree=o.id.startsWith('tree-');
- const sx=town.origin.x+o.x-o.y,sy=town.origin.y+(o.x+o.y)/2-(tree?70:18),r=tree?68:34;
+ const sx=town.origin.x+o.x-o.y,sy=town.origin.y+(o.x+o.y)/2-(tree?70:18),r=tree?110:34;
  const near=(u,v,dy=0)=>Math.hypot(sx-(town.origin.x+u-v),sy-(town.origin.y+(u+v)/2+dy))<=r;
- for(let u=520;u<=930;u+=10)if(near(u,streamV(u)))return false;
+ for(let u=512;u<=930;u+=8)if(near(u,streamV(u)))return false;
  for(let i=0;i<24;i++){const t=i/24*Math.PI*2;if(near(POND.u+Math.cos(t)*POND.ru,POND.v+Math.sin(t)*POND.rv))return false}
- if(near(528,688,-20)||near(STREAM.bridgeU,streamV(STREAM.bridgeU),-20))return false;
+ if(near(528,688,-20)||near(STREAM.bridgeU,streamV(STREAM.bridgeU),-20)||near(710,573,-10))return false;
  return true;
 }
 function backdropScatter(u0,v0,u1,v1){
@@ -197,9 +202,8 @@ function buildBackdrop(){
   // its banks. Only paint near the stream/pond, plus the river reach
   // around the confluence; elsewhere the shore tiles already draw it.
   const d=waterDist(u,v);
-  const cu=Math.min(Math.max(u,STREAM.fromU),STREAM.toU);
-  const nearStreamPond=Math.min(Math.hypot(u-cu,v-streamV(cu))-streamHalf(cu),(pondDist(u,v)-1)*100)<13;
-  const nearConfluence=u<548&&Math.abs(v-STREAM.v)<70;
+  const nearStreamPond=Math.min(streamDist(u,v),(pondDist(u,v)-1)*100)<13;
+  const nearConfluence=u<560&&Math.abs(v-STREAM.v)<70;
   let col=null;
   if(d<13&&(nearStreamPond||nearConfluence)){
    if(d<0){
