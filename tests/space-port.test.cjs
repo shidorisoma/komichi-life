@@ -9,7 +9,7 @@ const storage={};const b={console:{...console,warn:noop},Math,Date,Set,Map,WeakM
 function loadModel(){
  for(const key of Object.keys(storage))delete storage[key];
  vm.createContext(b);
- const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,POND,pondDist,backdropScatter,STREAM,streamV,residentialPlots,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
+ const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,POND,pondDist,backdropScatter,STREAM,streamV,waterDist,residentialPlots,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);b.qa.paintedTownArt.complete=true;b.qa.paintedTownArt.naturalWidth=1122;b.qa.paintedTownArt.naturalHeight=1402;return b.qa;
 }
 const assert=require('assert').strict;let failures=0;
@@ -372,7 +372,14 @@ test('undeveloped backdrop and pond stay outside the walkable town',()=>{
  assert(Math.abs(q.streamV(q.STREAM.bridgeU)-640)<20,'bridge sits where the stream crosses the east road');
  assert(html.includes('imageSmoothingEnabled=false')&&html.includes('createImageData'),'pond is baked pixel by pixel at shore-tile dot density');
  assert(html.includes('0x4c,0x9c,0xba')&&html.includes('0xe5,0xcd,0xb6'),'pond palette is sampled from the shore tiles');
- assert(html.includes('u<552&&sd<STREAM.half+14'),'confluence leaves river tiles untouched, no double bank');
+ assert(html.includes('function waterDist'),'water is the union of river, stream and pond');
+ // Confluence stays inside its banks: grass west of the river, the
+ // grass corners beside the stream mouth and the road south of the
+ // stream are not water, while river, stream and pond centres are.
+ assert(q.waterDist(500,640)>0,'no water west of the river bank');
+ assert(q.waterDist(545,615)>0&&q.waterDist(560,620)>0,'no water on the grass corners by the stream mouth');
+ assert(q.waterDist(600,680)>0,'no water on the road south of the stream');
+ assert(q.waterDist(527,640)<0&&q.waterDist(600,q.streamV(600))<0&&q.waterDist(q.POND.u,q.POND.v)<0,'river, stream and pond centres are water');
  assert(!html.includes('createLinearGradient(0,0,0,380)'),'smooth pond gradient is gone');
 });
 
