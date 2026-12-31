@@ -353,7 +353,7 @@ test('undeveloped backdrop and pond stay outside the walkable town',()=>{
  assert(q.POND.u-q.POND.ru>832,'pond is outside the town rectangle');
  assert(q.pondDist(q.POND.u,q.POND.v)===0);
  const scatter=q.backdropScatter(-1600,-1600,2400,2800);
- assert(scatter.length>100&&scatter.length<320,'backdrop vegetation is scattered at about half density: '+scatter.length);
+ assert(scatter.length>50&&scatter.length<180,'backdrop vegetation is scattered at about quarter density: '+scatter.length);
  for(const o of scatter){
   assert(!(o.x>-28&&o.x<860&&o.y>-28&&o.y<1308),'scatter stays out of the town');
   assert(q.pondDist(o.x,o.y)>=1.3,'scatter stays out of the pond');
@@ -370,7 +370,9 @@ test('undeveloped backdrop and pond stay outside the walkable town',()=>{
  // on a plank bridge; it is drawn only, so routes above still pass.
  assert(q.STREAM.fromU<=532&&q.STREAM.toU>q.POND.u-q.POND.ru,'stream runs from the river into the pond');
  assert(Math.abs(q.streamV(q.STREAM.bridgeU)-640)<20,'bridge sits where the stream crosses the east road');
- assert(html.includes('imageSmoothingEnabled=false')&&html.includes('PIX=4'),'pond is baked at quarter resolution for a pixel-art look');
+ assert(html.includes('imageSmoothingEnabled=false')&&html.includes('createImageData'),'pond is baked pixel by pixel at shore-tile dot density');
+ assert(html.includes('0x4c,0x9c,0xba')&&html.includes('0xe5,0xcd,0xb6'),'pond palette is sampled from the shore tiles');
+ assert(html.includes('u<552&&sd<STREAM.half+14'),'confluence leaves river tiles untouched, no double bank');
  assert(!html.includes('createLinearGradient(0,0,0,380)'),'smooth pond gradient is gone');
 });
 
