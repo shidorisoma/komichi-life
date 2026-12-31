@@ -9,7 +9,7 @@ const storage={};const b={console:{...console,warn:noop},Math,Date,Set,Map,WeakM
 function loadModel(){
  for(const key of Object.keys(storage))delete storage[key];
  vm.createContext(b);
- const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,POND,pondDist,backdropScatter,STREAM,streamV,streamHalf,streamDist,waterDist,vegClearOfWater,layers,crossings,residentialPlots,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
+ const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,POND,pondDist,backdropScatter,STREAM,streamV,streamHalf,streamDist,waterDist,bankDist,vegClearOfWater,layers,crossings,residentialPlots,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);b.qa.paintedTownArt.complete=true;b.qa.paintedTownArt.naturalWidth=1122;b.qa.paintedTownArt.naturalHeight=1402;return b.qa;
 }
 const assert=require('assert').strict;let failures=0;
@@ -389,6 +389,11 @@ test('undeveloped backdrop and pond stay outside the walkable town',()=>{
  assert(q.streamHalf(512)===q.STREAM.half&&q.streamHalf(600)===q.STREAM.half,'stream arm is full width from the river');
  assert(q.waterDist(540,641)<0&&q.waterDist(540,671)<0,'stream arm fills its tile row east of the bank');
  assert(q.waterDist(540,639)>0&&q.waterDist(540,673)>0&&q.waterDist(560,632)>0&&q.waterDist(560,680)>0,'no wedge or round head past the east bank');
+ // Bank bands are measured from the stream/pond only, so the bank
+ // lines run straight along the tile row right up to the river with
+ // no bulge at the confluence (the river banks are shore tiles).
+ assert(html.includes('function bankDist')&&html.includes('dBank=bankDist(u,v)'),'bank bands exclude the river distance');
+ for(const v of[630,634,638,674,678,682])assert(q.bankDist(540,v)===q.bankDist(700,v),'bank line straight at v='+v);
  // Bridges are repainted above the pond/stream sprite, so the wooden
  // bridge is not cut off by the water layer.
  assert(html.includes('drawImage(pondCanvas,pondBox.x,pondBox.y);for(let o of crossings)paint(ctx,o)'),'bridges draw above the water sprite');
