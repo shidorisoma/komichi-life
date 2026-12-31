@@ -110,17 +110,65 @@ function isoRoute(x,y,X,Y){
 const layers=iso.objects.filter(o=>!o.id.startsWith('bridge')),crossings=iso.objects.filter(o=>o.id.startsWith('bridge')),art=new Map(),floor=document.createElement('canvas');floor.width=town.width;floor.height=town.height;
 function paint(g,o){let a=iso.by.get(o.id).anchor;g.drawImage(art.get(o.id),town.origin.x+o.x-o.y-a.x,Math.round(town.origin.y+(o.x+o.y)/2-a.y))}
 let prepared=false;
-Promise.all(catalog.map(a=>new Promise((ok,no)=>{let im=new Image();im.onload=()=>{art.set(a.id,im);ok()};im.onerror=no;im.src=a.src}))).then(()=>{let g=floor.getContext('2d');for(let o of [...iso.ground,...crossings])paint(g,o);prepared=true});
+// Undeveloped land around the town: grass pattern + scattered trees, drawn only.
+// Residents still live and walk inside the town rectangle (u 0..832, v 0..1280).
+const POND={u:1080,v:640,ru:200,rv:260};
+function pondDist(u,v){return Math.hypot((u-POND.u)/POND.ru,(v-POND.v)/POND.rv)}
+function hash2(a,b){let h=Math.imul(a^0x9e3779b9,0x85ebca6b)^Math.imul(b^0xc2b2ae35,0x27d4eb2f);h^=h>>>13;return(h>>>0)/4294967296}
+function backdropScatter(u0,v0,u1,v1){
+ const out=[],cell=128;
+ for(let cu=Math.floor(u0/cell);cu<=Math.floor(u1/cell);cu++)for(let cv=Math.floor(v0/cell);cv<=Math.floor(v1/cell);cv++){
+  const h=hash2(cu,cv);if(h>.62)continue;
+  const u=cu*cell+16+hash2(cu^77,cv)*96,v=cv*cell+16+hash2(cu,cv^131)*96;
+  if(u>-28&&u<860&&v>-28&&v<1308)continue;
+  if(pondDist(u,v)<1.3)continue;
+  const r=hash2(cu^9,cv^3),id=h<.34?(r<.18?'tree-large':r<.26?'tree-spring':'tree-green'):h<.5?'shrub':['flowers-pink','flowers-blue','flowers-white','lavender'][Math.floor(r*4)];
+  out.push({id,x:u,y:v,layer:5});
+ }
+ return out;
+}
+const POND_RING=[];
+for(let i=0;i<12;i++){const t=i/12*Math.PI*2,d=1.14+hash2(i,7)*.12;POND_RING.push({id:i%4===0?'tree-green':i%2?'shrub':['flowers-pink','flowers-white','lavender'][i%3],x:POND.u+Math.cos(t)*POND.ru*d,y:POND.v+Math.sin(t)*POND.rv*d,layer:5})}
+let backdropPattern=null,pondCanvas=null,pondBox=null;
+function buildBackdrop(){
+ const pc=document.createElement('canvas');pc.width=1024;pc.height=512;const g=pc.getContext('2d');
+ g.fillStyle='#95b356';g.fillRect(0,0,1024,512);
+ for(let j=-1;j<34;j++)for(let i=-1;i<18;i++){
+  const cx=(j%2?38:6)+64*i,cy=8+16*j,im=art.get('grass-'+Math.floor(hash2(i&15,j&31)*4));
+  for(const dx of[-1024,0,1024])for(const dy of[-512,0,512])g.drawImage(im,cx-32+dx,cy-16+dy);
+ }
+ backdropPattern=ctx.createPattern(pc,'repeat');
+ // Pond sprite, baked once: sand rim + water with speckles, in floor coordinates.
+ const cx=town.origin.x+POND.u-POND.v,cy=town.origin.y+(POND.u+POND.v)/2;
+ pondBox={x:Math.floor(cx-360),y:Math.floor(cy-190)};
+ pondCanvas=document.createElement('canvas');pondCanvas.width=720;pondCanvas.height=380;
+ const p=pondCanvas.getContext('2d'),pts=[];
+ for(let i=0;i<72;i++){const t=i/72*Math.PI*2,w=1+.05*Math.sin(3*t+1.3)+.04*Math.sin(5*t+.5),u=POND.u+Math.cos(t)*POND.ru*w,v=POND.v+Math.sin(t)*POND.rv*w;pts.push([town.origin.x+u-v-pondBox.x,town.origin.y+(u+v)/2-pondBox.y])}
+ const shape=s=>{p.beginPath();pts.forEach(([x,y],i)=>{const px=cx-pondBox.x+(x-(cx-pondBox.x))*s,py=cy-pondBox.y+(y-(cy-pondBox.y))*s;i?p.lineTo(px,py):p.moveTo(px,py)});p.closePath()};
+ shape(1.08);p.fillStyle='#e5cdb6';p.fill();
+ shape(1.035);p.fillStyle='#d9bd9c';p.fill();
+ const grad=p.createLinearGradient(0,0,0,380);grad.addColorStop(0,'#58a9c4');grad.addColorStop(1,'#3f8fb4');
+ shape(1);p.fillStyle=grad;p.fill();
+ p.save();shape(1);p.clip();
+ for(let i=0;i<260;i++){const x=hash2(i,41)*720,y=hash2(i,97)*380,u=POND.u+((x+pondBox.x-town.origin.x)+2*(y+pondBox.y-town.origin.y))/2,v=POND.v+(2*(y+pondBox.y-town.origin.y)-(x+pondBox.x-town.origin.x))/2;if(pondDist(u,v)>.94)continue;p.fillStyle=i%3?'rgba(255,255,255,.20)':'rgba(31,95,128,.25)';p.fillRect(x,y,4,2)}
+ for(let i=0;i<7;i++){const t=hash2(i,13)*Math.PI*2,d=.45+hash2(i,29)*.4,u=POND.u+Math.cos(t)*POND.ru*d,v=POND.v+Math.sin(t)*POND.rv*d,x=town.origin.x+u-v-pondBox.x,y=town.origin.y+(u+v)/2-pondBox.y;p.fillStyle='#5d9153';p.beginPath();p.ellipse(x,y,9,4.5,0,0,Math.PI*2);p.fill();p.fillStyle='#7fae6d';p.beginPath();p.ellipse(x-2,y-1,5,2.5,0,0,Math.PI*2);p.fill()}
+ p.restore();
+}
+Promise.all(catalog.map(a=>new Promise((ok,no)=>{let im=new Image();im.onload=()=>{art.set(a.id,im);ok()};im.onerror=no;im.src=a.src}))).then(()=>{let g=floor.getContext('2d');for(let o of [...iso.ground,...crossings])paint(g,o);buildBackdrop();prepared=true});
 const renderedResidents=new Map();
 function isoDraw(){
  renderedResidents.clear();
  ctx.clearRect(0,0,W,H);if(interiorHomeId){drawHomeInterior(interiorHomeId);return}
- ctx.fillStyle='#eaddc6';ctx.fillRect(0,0,W,H);if(!prepared)return;
+ ctx.fillStyle='#95b356';ctx.fillRect(0,0,W,H);if(!prepared)return;
  ctx.save();let scale=Math.min(W/2470,H/3380)*zoom;
  ctx.translate(W/2,H/2);ctx.scale(scale,scale);ctx.translate(panX-950,panY-1350);
  function local(){ctx.translate(950,1350);ctx.scale(K,K);ctx.translate(-1096,-604)}
- ctx.save();local();ctx.imageSmoothingEnabled=false;ctx.drawImage(floor,0,0);ctx.restore();
- let stack=layers.map(o=>({z:o.x+o.y,draw(){ctx.save();local();paint(ctx,o);ctx.restore()}})),labels=[];
+ const vw=W/(2*scale),vh=H/(2*scale),cxw=950-panX,cyw=1350-panY;
+ if(backdropPattern){ctx.save();local();ctx.imageSmoothingEnabled=false;ctx.fillStyle=backdropPattern;ctx.fillRect(1096+(cxw-vw-950)/K,604+(cyw-vh-1350)/K,2*vw/K,2*vh/K);ctx.restore()}
+ ctx.save();local();ctx.imageSmoothingEnabled=false;ctx.drawImage(floor,0,0);if(pondCanvas)ctx.drawImage(pondCanvas,pondBox.x,pondBox.y);ctx.restore();
+ const corners=[[cxw-vw,cyw-vh],[cxw+vw,cyw-vh],[cxw-vw,cyw+vh],[cxw+vw,cyw+vh]].map(([x,y])=>uv(x,y));
+ const scatter=backdropScatter(Math.min(...corners.map(c=>c[0]))-160,Math.min(...corners.map(c=>c[1]))-160,Math.max(...corners.map(c=>c[0]))+160,Math.max(...corners.map(c=>c[1]))+160).filter(o=>{const p=xy(o.x,o.y);return Math.abs(p.x-cxw)<vw+90&&Math.abs(p.y-cyw)<vh+90});
+ let stack=[...layers,...scatter,...POND_RING].map(o=>({z:o.x+o.y,draw(){ctx.save();local();paint(ctx,o);ctx.restore()}})),labels=[];
  chars.forEach((p,i)=>{
  if(!isOutdoorResident(p)||insideQueue.has(p))return;
  let staying=p.phaseState==='staying',seat=staying&&p.action==='bench'&&p.benchSeat?iso.places[8+2*p.benchSeat.bench+p.benchSeat.slot]:staying&&['cafe','date'].includes(p.action)?iso.places[14+p.cafeSeat]:null;
@@ -135,7 +183,7 @@ function isoDraw(){
  });
  stack.sort((a,b)=>a.z-b.z).forEach(o=>o.draw());
  for(let o of crossings){ctx.save();local();let x=902+o.x-o.y,y=104+(o.x+o.y)/2,b=o.id.endsWith('y')?27:-27;ctx.beginPath();ctx.moveTo(x-55,y+4+b);ctx.lineTo(x+55,y+4-b);ctx.lineTo(x+55,y+60);ctx.lineTo(x-55,y+60);ctx.closePath();ctx.clip();paint(ctx,o);ctx.restore()}
- if(hour>=18||hour<7){ctx.fillStyle='rgba(33,39,80,'+(.34*(hour>=18?Math.min(1,(hour-18)/3):Math.min(1,(7-hour)/2)))+')';ctx.fillRect(-4000,-4000,10000,10000)}
+ if(hour>=18||hour<7){ctx.fillStyle='rgba(33,39,80,'+(.34*(hour>=18?Math.min(1,(hour-18)/3):Math.min(1,(7-hour)/2)))+')';ctx.fillRect(-9000,-9000,20000,20000)}
  labels.forEach(drawCharLabel);
  if(houseNumberView)drawDoorNumbers(scale);
  ctx.restore()

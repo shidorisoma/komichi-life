@@ -9,7 +9,7 @@ const storage={};const b={console:{...console,warn:noop},Math,Date,Set,Map,WeakM
 function loadModel(){
  for(const key of Object.keys(storage))delete storage[key];
  vm.createContext(b);
- const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,residentialPlots,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
+ const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,POND,pondDist,backdropScatter,residentialPlots,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);b.qa.paintedTownArt.complete=true;b.qa.paintedTownArt.naturalWidth=1122;b.qa.paintedTownArt.naturalHeight=1402;return b.qa;
 }
 const assert=require('assert').strict;let failures=0;
@@ -345,6 +345,26 @@ test('house number badges sit just above each roof',()=>{
  const html=fs.readFileSync(require('path').join(__dirname,'..','index.html'),'utf8');
  assert(!html.includes('scale*68'),'no long leader-line offset remains');
  assert(html.includes('ctx.arc(0,-13,11'),'badge is a small circle above the roof');
+});
+
+test('undeveloped backdrop and pond stay outside the walkable town',()=>{
+ const q=loadModel();
+ // Pond sits east of the town rectangle, so no road, door or route is blocked.
+ assert(q.POND.u-q.POND.ru>832,'pond is outside the town rectangle');
+ assert(q.pondDist(q.POND.u,q.POND.v)===0);
+ const scatter=q.backdropScatter(-1600,-1600,2400,2800);
+ assert(scatter.length>200,'backdrop vegetation is scattered widely: '+scatter.length);
+ for(const o of scatter){
+  assert(!(o.x>-28&&o.x<860&&o.y>-28&&o.y<1308),'scatter stays out of the town');
+  assert(q.pondDist(o.x,o.y)>=1.3,'scatter stays out of the pond');
+ }
+ assert.deepEqual(q.backdropScatter(-1600,-1600,2400,2800),scatter,'scatter is deterministic');
+ // Walkability is unchanged: every door still reaches shop, cafe and bookshop.
+ for(const i of q.HOME_SPOT)for(const target of [5,6,7])q.iso.path(q.iso.places[i].i,q.iso.places[target].i);
+ const html=fs.readFileSync(require('path').join(__dirname,'..','index.html'),'utf8');
+ assert(html.includes('backdropPattern'),'grass backdrop is pre-rendered as a pattern');
+ assert(html.includes("ctx.fillStyle='#95b356'"),'background base color is grass green, not beige');
+ assert(!html.includes("ctx.fillStyle='#eaddc6'"),'beige map background is gone');
 });
 
 if(failures){console.error(failures+' failures');process.exit(1)}
