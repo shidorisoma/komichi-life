@@ -145,7 +145,7 @@ function showDoors(number=0){
  if(!peekCamera)peekCamera={zoom,panX,panY};
  interiorHomeId='';homeListOpen=false;editingHomeKey='';houseNumberView=true;
  focusDoor=number?number-1:-1;
- const doors=HOME_SPOT.map(i=>spot(i)),a={x:Math.min(...doors.map(p=>p.x)),y:Math.min(...doors.map(p=>p.y))},b={x:Math.max(...doors.map(p=>p.x)),y:Math.max(...doors.map(p=>p.y))},middle=focusDoor<0?{x:(a.x+b.x)/2,y:(a.y+b.y)/2}:doors[focusDoor];
+ const doors=HOME_SPOT.map(i=>spot(i)),points=[...doors,...doors.map((_,i)=>houseBadgePoint(i))],a={x:Math.min(...points.map(p=>p.x)),y:Math.min(...points.map(p=>p.y))},b={x:Math.max(...points.map(p=>p.x)),y:Math.max(...points.map(p=>p.y))},middle=focusDoor<0?{x:(a.x+b.x)/2,y:(a.y+b.y)/2}:doors[focusDoor];
  panX=950-middle.x;panY=1350-middle.y+110;
  const fit=Math.min((W-116)/(b.x-a.x),H*.48/(b.y-a.y+180));
  zoom=focusDoor<0?Math.min(5.5,fit/Math.min(W/2470,H/3380)):4;
@@ -155,15 +155,20 @@ function endPeek(){
  if(peekCamera){({zoom,panX,panY}=peekCamera);peekCamera=null}
  focusDoor=-1;houseNumberView=false
 }
+const houseObjects=iso.objects.filter(o=>o.id.startsWith('house-'));
+function houseBadgePoint(i){
+ const o=houseObjects[i],a=iso.by.get(o.id);
+ const fx=town.origin.x+o.x-o.y-a.anchor.x+a.size[0]/2,fy=Math.round(town.origin.y+(o.x+o.y)/2-a.anchor.y);
+ return {x:950+K*(fx-1096),y:1350+K*(fy-604)}
+}
 function drawDoorNumbers(scale){
  for(let i=0;i<11;i++){
-  const p=spot(HOME_SPOT[i]),active=i===focusDoor;
-  const numbers=String(i+1);
+  const p=houseBadgePoint(i),active=i===focusDoor;
   ctx.save();ctx.translate(p.x,p.y);ctx.scale(1/scale,1/scale);
-  const h=34+Math.min(42,scale*68)+(i%2?0:W<500?74:35),w=i===0?74:54;
-  ctx.strokeStyle='#845732';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(0,-h);ctx.lineTo(0,0);ctx.stroke();
-  ctx.fillStyle=active?'#8d4026':'#fff8ea';roundRect(-w/2,-h-23,w,25,10);ctx.fill();ctx.stroke();
-  ctx.fillStyle=active?'#fff8ea':'#563826';ctx.textAlign='center';ctx.font='bold 13px sans-serif';ctx.fillText(numbers,0,-h-6);ctx.restore()
+  ctx.beginPath();ctx.arc(0,-13,11,0,Math.PI*2);
+  ctx.fillStyle=active?'#8d4026':'#fff8ea';ctx.fill();
+  ctx.strokeStyle='#845732';ctx.lineWidth=1.6;ctx.stroke();
+  ctx.fillStyle=active?'#fff8ea':'#563826';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 12px sans-serif';ctx.fillText(String(i+1),0,-12.5);ctx.restore()
  }
 }
 function tappedResident(x,y){

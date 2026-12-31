@@ -9,7 +9,7 @@ const storage={};const b={console:{...console,warn:noop},Math,Date,Set,Map,WeakM
 function loadModel(){
  for(const key of Object.keys(storage))delete storage[key];
  vm.createContext(b);
- const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,residentialPlots,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
+ const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,residentialPlots,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);b.qa.paintedTownArt.complete=true;b.qa.paintedTownArt.naturalWidth=1122;b.qa.paintedTownArt.naturalHeight=1402;return b.qa;
 }
 const assert=require('assert').strict;let failures=0;
@@ -327,6 +327,24 @@ test('expanded town has 11 house buildings with 11 reachable doors',()=>{
  const entrances=q.residentialPlots.map(plot=>q.homeEntrance({mapPlotId:plot.id}));
  assert.equal(new Set(entrances.map(p=>p.x+','+p.y)).size,11,'each plot has its own entrance');
  assert.equal(q.gates.length,14,'door queue covers 11 houses plus shop/cafe/bookshop');
+});
+
+test('house number badges sit just above each roof',()=>{
+ const q=loadModel();
+ const houses=q.iso.objects.filter(o=>o.id.startsWith('house-'));
+ const points=houses.map((o,i)=>{
+  const a=q.iso.by.get(o.id),p=q.houseBadgePoint(i);
+  // Independent recomputation of the building image top-center in world coords.
+  const fx=1318+o.x-o.y-a.anchor.x+a.size[0]/2,fy=Math.round(104+(o.x+o.y)/2-a.anchor.y);
+  assert(Math.abs(p.x-(950+1.5*(fx-1096)))<0.01,'badge '+(i+1)+' x matches roof center');
+  assert(Math.abs(p.y-(1350+1.5*(fy-604)))<0.01,'badge '+(i+1)+' y matches roof top');
+  return p;
+ });
+ for(let i=0;i<11;i++)for(let j=i+1;j<11;j++)
+  assert(Math.hypot(points[i].x-points[j].x,points[i].y-points[j].y)>150,'badges '+(i+1)+' and '+(j+1)+' do not overlap');
+ const html=fs.readFileSync(require('path').join(__dirname,'..','index.html'),'utf8');
+ assert(!html.includes('scale*68'),'no long leader-line offset remains');
+ assert(html.includes('ctx.arc(0,-13,11'),'badge is a small circle above the roof');
 });
 
 if(failures){console.error(failures+' failures');process.exit(1)}
