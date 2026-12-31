@@ -113,16 +113,22 @@ let prepared=false;
 // Undeveloped land around the town: grass pattern + scattered trees, drawn only.
 // Residents still live and walk inside the town rectangle (u 0..832, v 0..1280).
 const POND={u:1080,v:640,ru:200,rv:260};
+// Stream feeding the pond from the town river (vertical reach at u=512).
+// Drawn only: it crosses the east road at u=736 under a small plank bridge,
+// and never touches walkability, spots or routes.
+const STREAM={fromU:516,toU:920,v:640,half:17,bridgeU:736};
+function streamV(u){return STREAM.v+14*Math.sin((u-STREAM.fromU)/(STREAM.toU-STREAM.fromU)*Math.PI)}
 function pondDist(u,v){return Math.hypot((u-POND.u)/POND.ru,(v-POND.v)/POND.rv)}
 function hash2(a,b){let h=Math.imul(a^0x9e3779b9,0x85ebca6b)^Math.imul(b^0xc2b2ae35,0x27d4eb2f);h^=h>>>13;return(h>>>0)/4294967296}
 function backdropScatter(u0,v0,u1,v1){
  const out=[],cell=128;
  for(let cu=Math.floor(u0/cell);cu<=Math.floor(u1/cell);cu++)for(let cv=Math.floor(v0/cell);cv<=Math.floor(v1/cell);cv++){
-  const h=hash2(cu,cv);if(h>.62)continue;
+  const h=hash2(cu,cv);if(h>.31)continue;
   const u=cu*cell+16+hash2(cu^77,cv)*96,v=cv*cell+16+hash2(cu,cv^131)*96;
   if(u>-28&&u<860&&v>-28&&v<1308)continue;
   if(pondDist(u,v)<1.3)continue;
-  const r=hash2(cu^9,cv^3),id=h<.34?(r<.18?'tree-large':r<.26?'tree-spring':'tree-green'):h<.5?'shrub':['flowers-pink','flowers-blue','flowers-white','lavender'][Math.floor(r*4)];
+  if(u>=STREAM.fromU&&u<=STREAM.toU&&Math.abs(v-streamV(u))<44)continue;
+  const r=hash2(cu^9,cv^3),id=h<.17?(r<.18?'tree-large':r<.26?'tree-spring':'tree-green'):h<.25?'shrub':['flowers-pink','flowers-blue','flowers-white','lavender'][Math.floor(r*4)];
   out.push({id,x:u,y:v,layer:5});
  }
  return out;
@@ -138,21 +144,51 @@ function buildBackdrop(){
   for(const dx of[-1024,0,1024])for(const dy of[-512,0,512])g.drawImage(im,cx-32+dx,cy-16+dy);
  }
  backdropPattern=ctx.createPattern(pc,'repeat');
- // Pond sprite, baked once: sand rim + water with speckles, in floor coordinates.
+ // Pond + stream sprite, baked once at quarter resolution and upscaled
+ // with nearest-neighbour so the water reads as pixel art like the tiles.
  const cx=town.origin.x+POND.u-POND.v,cy=town.origin.y+(POND.u+POND.v)/2;
- pondBox={x:Math.floor(cx-360),y:Math.floor(cy-190)};
- pondCanvas=document.createElement('canvas');pondCanvas.width=720;pondCanvas.height=380;
- const p=pondCanvas.getContext('2d'),pts=[];
- for(let i=0;i<72;i++){const t=i/72*Math.PI*2,w=1+.05*Math.sin(3*t+1.3)+.04*Math.sin(5*t+.5),u=POND.u+Math.cos(t)*POND.ru*w,v=POND.v+Math.sin(t)*POND.rv*w;pts.push([town.origin.x+u-v-pondBox.x,town.origin.y+(u+v)/2-pondBox.y])}
- const shape=s=>{p.beginPath();pts.forEach(([x,y],i)=>{const px=cx-pondBox.x+(x-(cx-pondBox.x))*s,py=cy-pondBox.y+(y-(cy-pondBox.y))*s;i?p.lineTo(px,py):p.moveTo(px,py)});p.closePath()};
- shape(1.08);p.fillStyle='#e5cdb6';p.fill();
- shape(1.035);p.fillStyle='#d9bd9c';p.fill();
- const grad=p.createLinearGradient(0,0,0,380);grad.addColorStop(0,'#58a9c4');grad.addColorStop(1,'#3f8fb4');
- shape(1);p.fillStyle=grad;p.fill();
- p.save();shape(1);p.clip();
- for(let i=0;i<260;i++){const x=hash2(i,41)*720,y=hash2(i,97)*380,u=POND.u+((x+pondBox.x-town.origin.x)+2*(y+pondBox.y-town.origin.y))/2,v=POND.v+(2*(y+pondBox.y-town.origin.y)-(x+pondBox.x-town.origin.x))/2;if(pondDist(u,v)>.94)continue;p.fillStyle=i%3?'rgba(255,255,255,.20)':'rgba(31,95,128,.25)';p.fillRect(x,y,4,2)}
- for(let i=0;i<7;i++){const t=hash2(i,13)*Math.PI*2,d=.45+hash2(i,29)*.4,u=POND.u+Math.cos(t)*POND.ru*d,v=POND.v+Math.sin(t)*POND.rv*d,x=town.origin.x+u-v-pondBox.x,y=town.origin.y+(u+v)/2-pondBox.y;p.fillStyle='#5d9153';p.beginPath();p.ellipse(x,y,9,4.5,0,0,Math.PI*2);p.fill();p.fillStyle='#7fae6d';p.beginPath();p.ellipse(x-2,y-1,5,2.5,0,0,Math.PI*2);p.fill()}
- p.restore();
+ const sx=town.origin.x+STREAM.fromU-streamV(STREAM.fromU),sy=town.origin.y+(STREAM.fromU+streamV(STREAM.fromU))/2;
+ pondBox={x:Math.floor(Math.min(cx-360,sx-40)),y:Math.floor(Math.min(cy-190,sy-60))};
+ const PW=Math.ceil(Math.max(cx+360,sx+40))-pondBox.x,PH=Math.ceil(Math.max(cy+190,sy+60))-pondBox.y,PIX=4;
+ const low=document.createElement('canvas');low.width=Math.ceil(PW/PIX);low.height=Math.ceil(PH/PIX);
+ const p=low.getContext('2d');
+ const L=(x,y)=>[(x-pondBox.x)/PIX,(y-pondBox.y)/PIX];
+ const uvPt=(u,v)=>L(town.origin.x+u-v,town.origin.y+(u+v)/2);
+ const pts=[];
+ for(let i=0;i<72;i++){const t=i/72*Math.PI*2,w=1+.05*Math.sin(3*t+1.3)+.04*Math.sin(5*t+.5),u=POND.u+Math.cos(t)*POND.ru*w,v=POND.v+Math.sin(t)*POND.rv*w;pts.push(uvPt(u,v))}
+ const ccx=(cx-pondBox.x)/PIX,ccy=(cy-pondBox.y)/PIX;
+ const shape=sc=>{p.beginPath();pts.forEach(([x,y],i)=>{const px=ccx+(x-ccx)*sc,py=ccy+(y-ccy)*sc;i?p.lineTo(px,py):p.moveTo(px,py)});p.closePath()};
+ const streamPath=half=>{
+  p.beginPath();
+  for(let u=STREAM.fromU;u<=STREAM.toU;u+=8){const [x,y]=uvPt(u,streamV(u)-half);u===STREAM.fromU?p.moveTo(x,y):p.lineTo(x,y)}
+  for(let u=STREAM.toU;u>=STREAM.fromU;u-=8){const [x,y]=uvPt(u,streamV(u)+half);p.lineTo(x,y)}
+  p.closePath();
+ };
+ // grassy bank, sand rim, then flat water tones (no gradients).
+ shape(1.13);p.fillStyle='#7ba24a';p.fill();streamPath(STREAM.half+13);p.fill();
+ shape(1.08);p.fillStyle='#e5cdb6';p.fill();streamPath(STREAM.half+7);p.fill();
+ shape(1.035);p.fillStyle='#d9bd9c';p.fill();streamPath(STREAM.half+3);p.fill();
+ shape(1);p.fillStyle='#4c9cba';p.fill();streamPath(STREAM.half);p.fill();
+ shape(.78);p.fillStyle='#438fb0';p.fill();
+ shape(.5);p.fillStyle='#3a82a6';p.fill();
+ // dithered sparkle / depth pixels and sand grains, one low-res pixel each.
+ const inWater=(u,v)=>pondDist(u,v)<.97||(u>=STREAM.fromU&&u<=STREAM.toU&&Math.abs(v-streamV(u))<STREAM.half-2);
+ for(let i=0;i<2600;i++){
+  const x=Math.floor(hash2(i,41)*low.width),y=Math.floor(hash2(i,97)*low.height);
+  const fx=x*PIX+pondBox.x,fy=y*PIX+pondBox.y;
+  const u=((fx-town.origin.x)+2*(fy-town.origin.y))/2,v=(2*(fy-town.origin.y)-(fx-town.origin.x))/2;
+  if(inWater(u,v)){p.fillStyle=i%4===0?'#a8dcee':i%4===1?'#6fb8d2':i%4===2?'#357fa3':'#8fd0e4';p.fillRect(x,y,1,1)}
+  else if(pondDist(u,v)<1.1||(u>=STREAM.fromU&&u<=STREAM.toU&&Math.abs(v-streamV(u))<STREAM.half+8)){p.fillStyle=i%2?'#c9a87e':'#f0ddc2';p.fillRect(x,y,1,1)}
+ }
+ // lily pads as flat pixel blobs with a notch and a pink bud.
+ for(let i=0;i<7;i++){const t=hash2(i,13)*Math.PI*2,d=.45+hash2(i,29)*.4,u=POND.u+Math.cos(t)*POND.ru*d,v=POND.v+Math.sin(t)*POND.rv*d,[x,y]=uvPt(u,v);
+  p.fillStyle='#5d9153';p.beginPath();p.ellipse(x,y,3,1.6,0,0,Math.PI*2);p.fill();
+  p.fillStyle='#7fae6d';p.fillRect(Math.round(x)-2,Math.round(y)-1,3,1);
+  p.fillStyle='#4c9cba';p.fillRect(Math.round(x)+1,Math.round(y),2,1);
+  if(i%3===0){p.fillStyle='#f2a7c3';p.fillRect(Math.round(x)-1,Math.round(y)-2,1,1)}}
+ pondCanvas=document.createElement('canvas');pondCanvas.width=PW;pondCanvas.height=PH;
+ const pg=pondCanvas.getContext('2d');pg.imageSmoothingEnabled=false;
+ pg.drawImage(low,0,0,low.width*PIX,low.height*PIX);
 }
 Promise.all(catalog.map(a=>new Promise((ok,no)=>{let im=new Image();im.onload=()=>{art.set(a.id,im);ok()};im.onerror=no;im.src=a.src}))).then(()=>{let g=floor.getContext('2d');for(let o of [...iso.ground,...crossings])paint(g,o);buildBackdrop();prepared=true});
 const renderedResidents=new Map();
@@ -168,7 +204,7 @@ function isoDraw(){
  ctx.save();local();ctx.imageSmoothingEnabled=false;ctx.drawImage(floor,0,0);if(pondCanvas)ctx.drawImage(pondCanvas,pondBox.x,pondBox.y);ctx.restore();
  const corners=[[cxw-vw,cyw-vh],[cxw+vw,cyw-vh],[cxw-vw,cyw+vh],[cxw+vw,cyw+vh]].map(([x,y])=>uv(x,y));
  const scatter=backdropScatter(Math.min(...corners.map(c=>c[0]))-160,Math.min(...corners.map(c=>c[1]))-160,Math.max(...corners.map(c=>c[0]))+160,Math.max(...corners.map(c=>c[1]))+160).filter(o=>{const p=xy(o.x,o.y);return Math.abs(p.x-cxw)<vw+90&&Math.abs(p.y-cyw)<vh+90});
- let stack=[...layers,...scatter,...POND_RING].map(o=>({z:o.x+o.y,draw(){ctx.save();local();paint(ctx,o);ctx.restore()}})),labels=[];
+ let stack=[...layers,...scatter,...POND_RING,{id:'bridge-stone-y',x:STREAM.bridgeU,y:streamV(STREAM.bridgeU),layer:5}].map(o=>({z:o.x+o.y,draw(){ctx.save();local();paint(ctx,o);ctx.restore()}})),labels=[];
  chars.forEach((p,i)=>{
  if(!isOutdoorResident(p)||insideQueue.has(p))return;
  let staying=p.phaseState==='staying',seat=staying&&p.action==='bench'&&p.benchSeat?iso.places[8+2*p.benchSeat.bench+p.benchSeat.slot]:staying&&['cafe','date'].includes(p.action)?iso.places[14+p.cafeSeat]:null;

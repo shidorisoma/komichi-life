@@ -9,7 +9,7 @@ const storage={};const b={console:{...console,warn:noop},Math,Date,Set,Map,WeakM
 function loadModel(){
  for(const key of Object.keys(storage))delete storage[key];
  vm.createContext(b);
- const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,POND,pondDist,backdropScatter,residentialPlots,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
+ const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,POND,pondDist,backdropScatter,STREAM,streamV,residentialPlots,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);b.qa.paintedTownArt.complete=true;b.qa.paintedTownArt.naturalWidth=1122;b.qa.paintedTownArt.naturalHeight=1402;return b.qa;
 }
 const assert=require('assert').strict;let failures=0;
@@ -353,10 +353,11 @@ test('undeveloped backdrop and pond stay outside the walkable town',()=>{
  assert(q.POND.u-q.POND.ru>832,'pond is outside the town rectangle');
  assert(q.pondDist(q.POND.u,q.POND.v)===0);
  const scatter=q.backdropScatter(-1600,-1600,2400,2800);
- assert(scatter.length>200,'backdrop vegetation is scattered widely: '+scatter.length);
+ assert(scatter.length>100&&scatter.length<320,'backdrop vegetation is scattered at about half density: '+scatter.length);
  for(const o of scatter){
   assert(!(o.x>-28&&o.x<860&&o.y>-28&&o.y<1308),'scatter stays out of the town');
   assert(q.pondDist(o.x,o.y)>=1.3,'scatter stays out of the pond');
+  assert(!(o.x>=q.STREAM.fromU&&o.x<=q.STREAM.toU&&Math.abs(o.y-q.streamV(o.x))<44),'scatter stays out of the stream');
  }
  assert.deepEqual(q.backdropScatter(-1600,-1600,2400,2800),scatter,'scatter is deterministic');
  // Walkability is unchanged: every door still reaches shop, cafe and bookshop.
@@ -365,6 +366,12 @@ test('undeveloped backdrop and pond stay outside the walkable town',()=>{
  assert(html.includes('backdropPattern'),'grass backdrop is pre-rendered as a pattern');
  assert(html.includes("ctx.fillStyle='#95b356'"),'background base color is grass green, not beige');
  assert(!html.includes("ctx.fillStyle='#eaddc6'"),'beige map background is gone');
+ // Stream links the town river (u=512) to the pond, crossing the east road
+ // on a plank bridge; it is drawn only, so routes above still pass.
+ assert(q.STREAM.fromU<=532&&q.STREAM.toU>q.POND.u-q.POND.ru,'stream runs from the river into the pond');
+ assert(Math.abs(q.streamV(q.STREAM.bridgeU)-640)<20,'bridge sits where the stream crosses the east road');
+ assert(html.includes('imageSmoothingEnabled=false')&&html.includes('PIX=4'),'pond is baked at quarter resolution for a pixel-art look');
+ assert(!html.includes('createLinearGradient(0,0,0,380)'),'smooth pond gradient is gone');
 });
 
 if(failures){console.error(failures+' failures');process.exit(1)}
