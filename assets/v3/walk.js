@@ -1,15 +1,15 @@
 function makeTown(town,catalog){
 const by=new Map(catalog.map(a=>[a.id,a])), objects=town.placements.filter(o=>o.layer===5),ground=town.placements.filter(o=>o.layer<5);
-// Revision 304. Keep the generated town.js immutable. Each row gives the
+// Revision 305. Keep the generated town.js immutable. Each row gives the
 // centre, collision dimensions, image anchor and door approach in map units.
 // Approaches are outdoor stroll stops, never home slots or indoor gates.
 const east=[
- ['bakery','パン屋',858,88,92,58,81,96,880,128],
- ['flower-shop','花屋',1080,84,86,72,85,110,1072,132],
- ['restaurant','レストラン',1318,88,100,62,87,94,1296,132],
- ['bar','バー',1496,248,60,80,76,81,1536,240],
- ['apartments','集合住宅',1008,1104,222,56,145,157,1008,1144],
- ['library','図書館',1416,1096,132,62,103,90,1392,1140]
+ ["bakery","パン屋",888,76,86,78,87,130,872,128],
+ ["flower-shop","花屋",1080,76,82,80,82,132,1080,128],
+ ["restaurant","レストラン",1288,76,92,78,90,133,1296,128],
+ ["bar","バー",1496,76,80,84,81,131,1496,128],
+ ["apartments","集合住宅",1008,1092,240,86,177,213,1004,1152],
+ ["library","図書館",1416,1080,108,96,111,164,1416,1144]
 ];
 const paths=[];
 for(const [id,label,x,y,w,h,ax,ay,dx,dy] of east){
@@ -17,20 +17,16 @@ for(const [id,label,x,y,w,h,ax,ay,dx,dy] of east){
   anchor:{x:ax,y:ay},footprint:[{x:-w/2,y:-h/2,width:w,height:h}]});
  objects.push({id,x,y,layer:5});
  // Overlap a short stone path with the doorstep and the nearest avenue.
- if(id==='bar'){
-  paths.push([x+w/2,dy-7,1552,dy+7]);
-  ground.push({id:'road-a',layer:3,x:1520,y:dy-16});
- }else{
-  const end=y<160?176:1200;
-  for(const u of id==='apartments'?[dx-72,dx,dx+72]:[dx]){
-   paths.push([u-7,y+h/2,u+7,end]);
-   for(let v=Math.floor(y+h/2)-16;v<end-12;v+=16)
-    ground.push({id:'road-5',layer:3,x:u-16,y:v});
-  }
+ const end=y<160?176:1200;
+ for(const u of id==='apartments'?[dx-80,dx,dx+80]:[dx]){
+  paths.push([u-7,y+h/2,u+7,end]);
+  for(let v=Math.floor(y+h/2)-16;v<end-12;v+=16)
+   ground.push({id:'road-5',layer:3,x:u-16,y:v});
  }
 }
 // Keep planting beds and trunks off the wider stone strips.
 const moves=new Map([
+ ['797,64',[815,32]],['960,80',[992,64]],['1184,64',[1192,64]],['1440,80',[1396,64]],['1568,96',[1630,48]],
  ['1520,608',[1504,608]],['1568,544',[1600,544]],['1568,736',[1600,736]],['928,864',[958,864]],
  ['757,789',[712,750]],['752,896',[804,888]],['752,1040',[800,1032]],['960,240',[914,258]],['1184,224',[1136,256]],
  ['792,179',[802,132]],['208,1184',[208,1156]],['448,1184',[452,1152]],
@@ -47,7 +43,7 @@ for(let i=objects.length-1;i>=0;i--){
  const o=objects[i];
  if(/^(tree-|flowers-|shrub|lavender|sunflower)/.test(o.id)&&east.some(
   ([id,,x,y,w,h,,,dx])=>Math.abs(o.x-x)<w/2+18&&Math.abs(o.y-y)<h/2+20||
-    id!=='bar'&&Math.abs(o.x-dx)<28&&o.y>y&&o.y<(y<160?192:1216)))objects.splice(i,1);
+    Math.abs(o.x-dx)<28&&o.y>y&&o.y<(y<160?192:1216)))objects.splice(i,1);
 }
 // The x axis runs down-right on screen. Widen long avenues with two
 // overlapping strips of the original 24-unit stone, leaving bridges narrow.

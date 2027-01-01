@@ -452,7 +452,7 @@ test('town expanded east around the pond with reachable shore spots',()=>{
  // New road connection tiles exist for the ring junctions.
  for(const id of ['road-3','road-7','road-8'])assert(q.iso.by.has(id),id+' in catalog');
  const html=fs.readFileSync(require('path').join(__dirname,'..','index.html'),'utf8');
- assert(html.includes('TOWN_LAYOUT_REVISION=304'),'layout revision bumped for migration');
+ assert(html.includes('TOWN_LAYOUT_REVISION=305'),'layout revision bumped for migration');
 });
 
 test('east front paths, street widths and connected walk grid',()=>{
@@ -465,11 +465,15 @@ test('east front paths, street widths and connected walk grid',()=>{
  for(const p of stops){
   const o=m.objects.find(o=>o.id===p.landmark);
   assert(!m.pass(o.x,o.y),o.id+' footprint');
+  const [u,v]=m.point(p.i),box=m.by.get(o.id).footprint[0];
+  assert(box.height>=68,o.id+' depth at least house-medium');
+  assert(v>o.y+box.height/2&&Math.abs(u-o.x)<box.width/2,o.id+' entrance faces +y');
+  for(let y=v;y<=(o.y<160?176:1200);y+=4)assert(m.pass(u,y),o.id+' clear path');
   assert(q.PAINTED_WALK_SPOTS.some(s=>s.id===o.id));
   assert(fs.existsSync(require('path').join(__dirname,'..',m.by.get(o.id).src)));
   for(const home of q.HOME_SPOT)m.path(m.places[home].i,p.i);
  }
- for(const x of [936,1008,1080])for(let y=1144;y<=1200;y+=4)assert(m.pass(x,y));
+ for(const x of [924,1004,1084])for(let y=1152;y<=1200;y+=4)assert(m.pass(x,y));
  for(const y of [176,336,976,1200]){
   for(let x=y===336?752:80;x<=1552;x+=4)assert(m.pass(x,y),'avenue '+[x,y]);
   for(const d of [-12,12])assert(m.pass(1008,y+d),'wide '+y);
