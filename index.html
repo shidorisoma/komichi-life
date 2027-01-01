@@ -266,7 +266,7 @@ function buildBackdrop(){
   p.fillStyle='#4c9cba';p.fillRect(Math.round(x)+3,Math.round(y),6,2);
   if(i%3===0){p.fillStyle='#f2a7c3';p.fillRect(Math.round(x)-2,Math.round(y)-6,3,3)}}
 }
-Promise.all([...iso.by.values()].map(a=>new Promise((ok,no)=>{let im=new Image();im.onload=()=>{art.set(a.id,im);ok()};im.onerror=no;im.src=a.src.startsWith('./assets/v3/east/')?a.src+'?v=305':a.src}))).then(()=>{let g=floor.getContext('2d');for(let o of [...iso.ground,...crossings])paint(g,o);buildBackdrop();prepared=true});
+Promise.all([...iso.by.values()].map(a=>new Promise((ok,no)=>{let im=new Image();im.onload=()=>{art.set(a.id,im);ok()};im.onerror=no;im.src=a.src.startsWith('./assets/v3/east/')?a.src+'?v=306':a.src}))).then(()=>{let g=floor.getContext('2d');for(let o of [...iso.ground,...crossings])paint(g,o);buildBackdrop();prepared=true});
 const renderedResidents=new Map();
 function isoDraw(){
  renderedResidents.clear();
