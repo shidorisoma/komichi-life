@@ -96,7 +96,7 @@ const walkable=[],reachable=iso.field(iso.places[0].i);
 for(let n=0;n<reachable.length;n++)if(reachable[n]>=0)walkable.push(n);
 function snap(x,y){
  let [u,v]=uv(x,y),i=iso.idx(u,v);
- if(reachable[i]>=0&&u>=0&&u<832&&v>=0&&v<1280)return i;
+ if(reachable[i]>=0&&u>=0&&u<1664&&v>=0&&v<1280)return i;
  let best=Infinity,r=iso.places[16].i;
  for(let n of walkable){let [a,b]=iso.point(n),d=(u-a)**2+(v-b)**2;if(d<best){best=d;r=n}}
  return r
@@ -111,7 +111,8 @@ const layers=iso.objects.filter(o=>!o.id.startsWith('bridge')),crossings=iso.obj
 function paint(g,o){let a=iso.by.get(o.id).anchor;g.drawImage(art.get(o.id),town.origin.x+o.x-o.y-a.x,Math.round(town.origin.y+(o.x+o.y)/2-a.y))}
 let prepared=false;
 // Undeveloped land around the town: grass pattern + scattered trees, drawn only.
-// Residents still live and walk inside the town rectangle (u 0..832, v 0..1280).
+// The town rectangle is u 0..1664, v 0..1280 (52x40 tiles); the pond that
+// used to sit in the undeveloped east is now inside it, ringed by roads.
 const POND={u:1080,v:640,ru:200,rv:260};
 // Stream feeding the pond from the town river (vertical reach at u=512).
 // Drawn only: it crosses the east road at u=736 under a small plank bridge,
@@ -176,7 +177,7 @@ function vegClearOfWater(o){
  if(!VEG_IDS.test(o.id))return true;
  const tree=o.id.startsWith('tree-');
  const sx=town.origin.x+o.x-o.y,sy=town.origin.y+(o.x+o.y)/2-(tree?70:18),r=tree?110:34;
- const near=(u,v,dy=0)=>Math.hypot(sx-(town.origin.x+u-v),sy-(town.origin.y+(u+v)/2+dy))<=r;
+ const near=(u,v,dy=0,rad=r)=>Math.hypot(sx-(town.origin.x+u-v),sy-(town.origin.y+(u+v)/2+dy))<=rad;
  for(let u=512;u<=930;u+=8)if(near(u,streamV(u)))return false;
  for(let i=0;i<24;i++){const t=i/24*Math.PI*2;if(near(POND.u+Math.cos(t)*POND.ru,POND.v+Math.sin(t)*POND.rv))return false}
  if(near(528,688,-20)||near(STREAM.bridgeU,streamV(STREAM.bridgeU),-20)||near(710,573,-10))return false;
@@ -187,7 +188,7 @@ function backdropScatter(u0,v0,u1,v1){
  for(let cu=Math.floor(u0/cell);cu<=Math.floor(u1/cell);cu++)for(let cv=Math.floor(v0/cell);cv<=Math.floor(v1/cell);cv++){
   const h=hash2(cu,cv);if(h>.155)continue;
   const u=cu*cell+16+hash2(cu^77,cv)*96,v=cv*cell+16+hash2(cu,cv^131)*96;
-  if(u>-28&&u<860&&v>-28&&v<1308)continue;
+  if(u>-28&&u<1692&&v>-28&&v<1308)continue;
   if(pondDist(u,v)<1.3)continue;
   if(u>=STREAM.fromU&&u<=STREAM.toU&&Math.abs(v-streamV(u))<44)continue;
   const r=hash2(cu^9,cv^3),id=h<.085?(r<.18?'tree-large':r<.26?'tree-spring':'tree-green'):h<.125?'shrub':['flowers-pink','flowers-blue','flowers-white','lavender'][Math.floor(r*4)];
@@ -195,8 +196,6 @@ function backdropScatter(u0,v0,u1,v1){
  }
  return out;
 }
-const POND_RING=[];
-for(let i=0;i<8;i++){const t=i/8*Math.PI*2,d=1.14+hash2(i,7)*.12;POND_RING.push({id:i%4===0?'tree-green':i%2?'shrub':['flowers-pink','flowers-white','lavender'][i%3],x:POND.u+Math.cos(t)*POND.ru*d,y:POND.v+Math.sin(t)*POND.rv*d,layer:5})}
 let backdropPattern=null,pondCanvas=null,pondBox=null;
 function buildBackdrop(){
  const pc=document.createElement('canvas');pc.width=1024;pc.height=512;const g=pc.getContext('2d');
@@ -281,7 +280,7 @@ function isoDraw(){
  ctx.save();local();ctx.imageSmoothingEnabled=false;ctx.drawImage(floor,0,0);if(pondCanvas)ctx.drawImage(pondCanvas,pondBox.x,pondBox.y);for(let o of crossings)paint(ctx,o);ctx.restore();
  const corners=[[cxw-vw,cyw-vh],[cxw+vw,cyw-vh],[cxw-vw,cyw+vh],[cxw+vw,cyw+vh]].map(([x,y])=>uv(x,y));
  const scatter=backdropScatter(Math.min(...corners.map(c=>c[0]))-160,Math.min(...corners.map(c=>c[1]))-160,Math.max(...corners.map(c=>c[0]))+160,Math.max(...corners.map(c=>c[1]))+160).filter(o=>{const p=xy(o.x,o.y);return Math.abs(p.x-cxw)<vw+90&&Math.abs(p.y-cyw)<vh+90});
- let stack=[...layers.filter(vegClearOfWater),...scatter,...POND_RING.filter(vegClearOfWater),{id:'bridge-stone-y',x:STREAM.bridgeU,y:streamV(STREAM.bridgeU),layer:5}].map(o=>({z:o.x+o.y,draw(){ctx.save();local();paint(ctx,o);ctx.restore()}})),labels=[];
+ let stack=[...layers.filter(vegClearOfWater),...scatter,{id:'bridge-stone-y',x:STREAM.bridgeU,y:streamV(STREAM.bridgeU),layer:5}].map(o=>({z:o.x+o.y,draw(){ctx.save();local();paint(ctx,o);ctx.restore()}})),labels=[];
  chars.forEach((p,i)=>{
  if(!isOutdoorResident(p)||insideQueue.has(p))return;
  let staying=p.phaseState==='staying',seat=staying&&p.action==='bench'&&p.benchSeat?iso.places[8+2*p.benchSeat.bench+p.benchSeat.slot]:staying&&['cafe','date'].includes(p.action)?iso.places[14+p.cafeSeat]:null;
@@ -502,7 +501,7 @@ const ROAD_CLEARANCE_PROBE={id:'road-clearance-probe',x:-10000,y:-10000,action:'
 const SAVE_BACKUP_KEY=SAVE_KEY+'.backup';
 const SAVE_BEFORE_IMPORT_KEY=SAVE_KEY+'.before-import';
 let foreignSave=false,saveWritesBlocked=false,saveReady=false,loadedSaveData=null,saveWarningMessage='';
-const TOWN_LAYOUT_REVISION=302;let previousTownRevision=0;
+const TOWN_LAYOUT_REVISION=303;let previousTownRevision=0;
 // 家具・住居データ。購入者、所有者、利用者、設置場所を独立して管理する。
 const furnitureCatalog={
  bed:{id:'bed',name:'ベッド',price:1800,rooms:['bedroom'],actions:['sleep','rest'],capacity:2,ownership:'household',unique:'household',size:{w:2,h:2}},
@@ -535,6 +534,16 @@ const locs={cafe:6,shop:5,bookshop:7,plaza:16,'bench-river':12,'bench-path':8,br
 places.forEach(p=>{if(p.id in locs)Object.assign(p,spot(locs[p.id]))});
 PAINTED_WALK_SPOTS.forEach((p,i)=>Object.assign(p,i===7?xy(384,176):i===0?xy(480,380):spot([16,16,20,17,19,18,19,1][i])));
 PAINTED_FLOWER_SPOTS.forEach((p,i)=>Object.assign(p,spot([17,20,14][i])));
+// Pond district destinations (places 28..36): shore viewpoints, the east
+// pergola and the park paths join the ordinary stroll pool, so residents
+// head around the pond on their own.
+PAINTED_WALK_SPOTS.push(
+ {id:'pond-north',label:'池の北岸',...spot(28)},{id:'pond-east',label:'池の東岸',...spot(29)},
+ {id:'pond-south',label:'池の南岸',...spot(30)},{id:'pond-west',label:'池の西岸',...spot(31)},
+ {id:'pond-pergola',label:'池の東の藤棚',...spot(32)},
+ {id:'pond-northwest',label:'池の北西の岸',...spot(35)},{id:'pond-southwest',label:'池の南西の岸',...spot(36)});
+PAINTED_FLOWER_SPOTS.push(
+ {id:'pond-north-park',label:'池の北の公園',...spot(33)},{id:'pond-south-park',label:'池の南の公園',...spot(34)});
 
 function homeNumber(home){return home&&PLOT_NUMBER[home.mapPlotId]?PLOT_NUMBER[home.mapPlotId]:null}
 function homeDefaultName(home){
@@ -1587,7 +1596,7 @@ function loadGame(){
   sharedGoal=typeof data.sharedGoal==='string'?data.sharedGoal:'';goalTicks=Number.isFinite(data.goalTicks)?data.goalTicks:0;sharedGoalPairId=typeof data.sharedGoalPairId==='string'?data.sharedGoalPairId:'';sharedGoalStartStamp=Number.isFinite(data.sharedGoalStartStamp)?data.sharedGoalStartStamp:-1;sharedGoalKind=data.sharedGoalKind==='meal'?'meal':'date';lastRoutine=Number.isFinite(data.lastRoutine)?data.lastRoutine:0;lastRecoveryStamp=Number.isFinite(data.lastRecoveryStamp)?data.lastRecoveryStamp:-1;lastBondStamp=Number.isFinite(data.lastBondStamp)?data.lastBondStamp:-1;
   if(Number.isInteger(data.selected))selected=Math.max(0,data.selected);
   paused=false;speedMul=[1,3,9].includes(data.speedMul)?data.speedMul:1;
-  if(data.townLayoutRevision===TOWN_LAYOUT_REVISION&&data.view){if(Number.isFinite(data.view.zoom))zoom=Math.max(.65,Math.min(5.5,data.view.zoom));if(Number.isFinite(data.view.panX))panX=data.view.panX;if(Number.isFinite(data.view.panY))panY=data.view.panY}
+  if(data.townLayoutRevision===TOWN_LAYOUT_REVISION&&data.view){if(Number.isFinite(data.view.zoom))zoom=Math.max(.45,Math.min(5.5,data.view.zoom));if(Number.isFinite(data.view.panX))panX=data.view.panX;if(Number.isFinite(data.view.panY))panY=data.view.panY}
   const savedResidents=Array.isArray(data.residents)?data.residents:(Array.isArray(data.chars)?data.chars.map((p,i)=>({...p,needs:data.needs?.[i]})):null);
   if(savedResidents){
    const restored=savedResidents.map((saved,i)=>{
@@ -3489,7 +3498,7 @@ function roadRouteImpl(fromX,fromY,toX,toY,destinationHome=null,resident=null){
 const REPLAY_ROUTE_CACHE=new Map();
 
 function roadRoute(x,y,X,Y){return isoRoute(x,y,X,Y)}
-if(previousTownRevision!==TOWN_LAYOUT_REVISION){zoom=2.6;panX=315;panY=-198}
+if(previousTownRevision!==TOWN_LAYOUT_REVISION){zoom=2.6;panX=-591;panY=-591}
 chars.forEach((p,i)=>{
  if(['home','sleep'].includes(p.action)&&p.phaseState==='staying'){let h=homeEntrance(homes[householdForResident(p).homeId]);Object.assign(p,h,{tx:h.x,ty:h.y});return}
  if(p.action==='workOutside'){Object.assign(p,TOWN_EXIT_WAYPOINTS[3]);return}
@@ -4972,7 +4981,7 @@ c.addEventListener('pointermove',e=>{
   }
  }
  if(activePointers.size>=2&&(gesture?.type==='map'||gesture?.type==='interior')){
-  const mid=pointerMid(),dist=Math.max(20,pointerDistance()),fit=gesture.type==='interior'?Math.min(W/900,H/1400)*1.05:Math.min(W/2470,H/3380),nextZoom=Math.max(.65,Math.min(5.5,gesture.zoom*dist/Math.max(20,gesture.distance))),scale=fit*nextZoom;
+  const mid=pointerMid(),dist=Math.max(20,pointerDistance()),fit=gesture.type==='interior'?Math.min(W/900,H/1400)*1.05:Math.min(W/2470,H/3380),nextZoom=Math.max(gesture.type==='interior'?.65:.45,Math.min(5.5,gesture.zoom*dist/Math.max(20,gesture.distance))),scale=fit*nextZoom;
   if(gesture.type==='interior'){interiorZoom=nextZoom;interiorPanX=mid.x-W/2-(gesture.mid.x-W/2)*nextZoom/gesture.zoom+gesture.panX*nextZoom/gesture.zoom;interiorPanY=mid.y-H/2-(gesture.mid.y-H/2)*nextZoom/gesture.zoom+gesture.panY*nextZoom/gesture.zoom}
   else{zoom=nextZoom;panX=(mid.x-W/2)/scale-gesture.world.x+950;panY=(mid.y-H/2)/scale-gesture.world.y+1350}
   drawWorld();
@@ -4987,7 +4996,7 @@ function finishPointer(e){
 c.addEventListener('pointerup',finishPointer);
 c.addEventListener('pointercancel',finishPointer);
 c.addEventListener('lostpointercapture',finishPointer);
-document.getElementById('zin').onclick=()=>{if(interiorHomeId)interiorZoom=Math.min(5.5,interiorZoom+.1);else zoom=Math.min(5.5,zoom+.1);drawWorld()};document.getElementById('zout').onclick=()=>{if(interiorHomeId)interiorZoom=Math.max(.65,interiorZoom-.1);else zoom=Math.max(.65,zoom-.1);drawWorld()};document.getElementById('reset').onclick=()=>{if(interiorHomeId){interiorZoom=1;interiorPanX=0;interiorPanY=0}else{zoom=.74;panX=0;panY=0}drawWorld()};const uiToggle=document.getElementById('uiToggle');uiToggle.onclick=()=>{const hidden=document.getElementById('app').classList.toggle('lower-ui-hidden');uiToggle.classList.toggle('active',hidden);uiToggle.textContent=hidden?'⌃':'⌄';uiToggle.setAttribute('aria-label',hidden?'下部メニューを表示':'下部メニューを隠す');uiToggle.title=hidden?'住人表示とメニューを表示':'住人表示とメニューを隠す'};const speedButton=document.getElementById('speedBtn');function renderSpeedButton(){if(!speedButton)return;speedButton.textContent='×'+speedMul;speedButton.title='時間の速さ ×'+speedMul}if(speedButton)speedButton.onclick=()=>{paused=false;speedMul=speedMul===1?3:speedMul===3?9:1;renderSpeedButton();saveGame()};renderSpeedButton();
+document.getElementById('zin').onclick=()=>{if(interiorHomeId)interiorZoom=Math.min(5.5,interiorZoom+.1);else zoom=Math.min(5.5,zoom+.1);drawWorld()};document.getElementById('zout').onclick=()=>{if(interiorHomeId)interiorZoom=Math.max(.65,interiorZoom-.1);else zoom=Math.max(.45,zoom-.1);drawWorld()};document.getElementById('reset').onclick=()=>{if(interiorHomeId){interiorZoom=1;interiorPanX=0;interiorPanY=0}else{zoom=.52;panX=-309;panY=-510}drawWorld()};const uiToggle=document.getElementById('uiToggle');uiToggle.onclick=()=>{const hidden=document.getElementById('app').classList.toggle('lower-ui-hidden');uiToggle.classList.toggle('active',hidden);uiToggle.textContent=hidden?'⌃':'⌄';uiToggle.setAttribute('aria-label',hidden?'下部メニューを表示':'下部メニューを隠す');uiToggle.title=hidden?'住人表示とメニューを表示':'住人表示とメニューを隠す'};const speedButton=document.getElementById('speedBtn');function renderSpeedButton(){if(!speedButton)return;speedButton.textContent='×'+speedMul;speedButton.title='時間の速さ ×'+speedMul}if(speedButton)speedButton.onclick=()=>{paused=false;speedMul=speedMul===1?3:speedMul===3?9:1;renderSpeedButton();saveGame()};renderSpeedButton();
 const panel=document.getElementById('panel'),title=document.getElementById('panelTitle'),body=document.getElementById('panelBody');function meter(label,value){return '<div class="meter"><span>'+label+'</span><div class="track"><div class="fill" style="width:'+Math.round(value)+'%"></div></div><b>'+Math.round(value)+'</b></div>'}
 function residentPairFaces(r){const people=(r.residentIds||[]).map(residentById).filter(Boolean);return '<span class="relationFaces">'+people.map(p=>residentAvatar(p)).join('')+'</span>';}
 function renderResidentManager(){

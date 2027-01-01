@@ -9,7 +9,7 @@ const storage={};const b={console:{...console,warn:noop},Math,Date,Set,Map,WeakM
 function loadModel(){
  for(const key of Object.keys(storage))delete storage[key];
  vm.createContext(b);
- const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,POND,pondDist,backdropScatter,STREAM,streamV,streamHalf,streamDist,waterDist,bankDist,confluencePaint,vegClearOfWater,layers,crossings,residentialPlots,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
+ const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,POND,pondDist,backdropScatter,STREAM,streamV,streamHalf,streamDist,waterDist,bankDist,confluencePaint,vegClearOfWater,layers,crossings,residentialPlots,PAINTED_WALK_SPOTS,PAINTED_FLOWER_SPOTS,town,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);b.qa.paintedTownArt.complete=true;b.qa.paintedTownArt.naturalWidth=1122;b.qa.paintedTownArt.naturalHeight=1402;return b.qa;
 }
 const assert=require('assert').strict;let failures=0;
@@ -347,15 +347,15 @@ test('house number badges sit just above each roof',()=>{
  assert(html.includes('ctx.arc(0,-13,11'),'badge is a small circle above the roof');
 });
 
-test('undeveloped backdrop and pond stay outside the walkable town',()=>{
+test('pond district is inside the expanded town and backdrop stays outside',()=>{
  const q=loadModel();
- // Pond sits east of the town rectangle, so no road, door or route is blocked.
- assert(q.POND.u-q.POND.ru>832,'pond is outside the town rectangle');
+ // Pond is now inside the expanded town rectangle (u 0..1664), ringed by roads.
+ assert(q.POND.u-q.POND.ru>832&&q.POND.u+q.POND.ru<1664,'pond is inside the expanded town');
  assert(q.pondDist(q.POND.u,q.POND.v)===0);
  const scatter=q.backdropScatter(-1600,-1600,2400,2800);
  assert(scatter.length>50&&scatter.length<180,'backdrop vegetation is scattered at about quarter density: '+scatter.length);
  for(const o of scatter){
-  assert(!(o.x>-28&&o.x<860&&o.y>-28&&o.y<1308),'scatter stays out of the town');
+  assert(!(o.x>-28&&o.x<1692&&o.y>-28&&o.y<1308),'scatter stays out of the town');
   assert(q.pondDist(o.x,o.y)>=1.3,'scatter stays out of the pond');
   assert(!(o.x>=q.STREAM.fromU&&o.x<=q.STREAM.toU&&Math.abs(o.y-q.streamV(o.x))<44),'scatter stays out of the stream');
  }
@@ -425,6 +425,34 @@ test('undeveloped backdrop and pond stay outside the walkable town',()=>{
  // the town placement at (790,560) and the pond-ring tree at (840,640).
  assert(!drawn.some(o=>o.id==='tree-green'&&o.x===790&&o.y===560),'tree east of the bench is felled');
  assert(!q.vegClearOfWater({id:'tree-green',x:840,y:640}),'pond-ring tree by the stream mouth is felled');
+});
+
+test('town expanded east around the pond with reachable shore spots',()=>{
+ const q=loadModel();
+ // 52x40 tiles: grass reaches tx51, floor canvas covers the wider diamond.
+ const grass=q.town.placements.filter(o=>o.layer===0);
+ assert.equal(Math.max(...grass.map(o=>o.x)),51*32,'grass reaches the east edge');
+ assert.equal(Math.max(...grass.map(o=>o.y)),39*32,'grass reaches the south edge');
+ assert(q.town.width>=3024&&q.town.height>=1624,'floor canvas covers the expanded diamond');
+ assert.equal(q.iso.objects.filter(o=>o.id.startsWith('house-')).length,11,'still 11 houses');
+ // Pond spots are places 28..36, on walkable tiles, reachable from every door.
+ const pondSpots=[28,29,30,31,32,33,34,35,36];
+ for(const t of pondSpots){
+  const [x,y]=q.iso.point(q.iso.places[t].i);
+  assert(q.iso.pass(x,y),'pond spot walkable: '+q.iso.places[t].name);
+  assert(q.pondDist(x,y)>1,'pond spot is on land, not water: '+q.iso.places[t].name);
+  for(const i of q.HOME_SPOT)q.iso.path(q.iso.places[i].i,q.iso.places[t].i);
+ }
+ // Stroll/flower pools include the pond district, so residents go there alone.
+ const walkIds=q.PAINTED_WALK_SPOTS.map(s=>s.id);
+ for(const id of ['pond-north','pond-east','pond-south','pond-west','pond-pergola','pond-northwest','pond-southwest'])
+  assert(walkIds.includes(id),'stroll pool includes '+id);
+ const flowerIds=q.PAINTED_FLOWER_SPOTS.map(s=>s.id);
+ assert(flowerIds.includes('pond-north-park')&&flowerIds.includes('pond-south-park'),'flower pool includes pond parks');
+ // New road connection tiles exist for the ring junctions.
+ for(const id of ['road-3','road-7','road-8'])assert(q.iso.by.has(id),id+' in catalog');
+ const html=fs.readFileSync(require('path').join(__dirname,'..','index.html'),'utf8');
+ assert(html.includes('TOWN_LAYOUT_REVISION=303'),'layout revision bumped for migration');
 });
 
 if(failures){console.error(failures+' failures');process.exit(1)}

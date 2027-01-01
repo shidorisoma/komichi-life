@@ -1,11 +1,11 @@
 function makeTown(town,catalog){
 const by=new Map(catalog.map(a=>[a.id,a])), objects=town.placements.filter(o=>o.layer===5),ground=town.placements.filter(o=>o.layer<5);
-const W=208,H=328,N=W*H,grid=new Uint8Array(N),idx=(x,y)=>Math.round(x/4)+W*Math.round(y/4),point=i=>[i%W*4,Math.floor(i/W)*4];
+const W=416,H=328,N=W*H,grid=new Uint8Array(N),idx=(x,y)=>Math.round(x/4)+W*Math.round(y/4),point=i=>[i%W*4,Math.floor(i/W)*4];
 const obstacles=objects.flatMap(o=>by.get(o.id).footprint.map(b=>[o.x+b.x,o.y+b.y,b.width,b.height,o.id]));
-const paved=new Map(ground.filter(o=>o.layer==2).map(o=>[o.x/32+32*o.y/32,o.id]));
+const paved=new Map(ground.filter(o=>o.layer==2).map(o=>[o.x/32+64*o.y/32,o.id]));
 function pass(x,y){
- if(x<8||y<8||x>824||y>1272)return false;
- const tx=x>>5,ty=y>>5,u=x%32-16,v=y%32-16,id=paved.get(tx+ty*32);
+ if(x<8||y<8||x>1656||y>1272)return false;
+ const tx=x>>5,ty=y>>5,u=x%32-16,v=y%32-16,id=paved.get(tx+ty*64);
  if(ty===15&&tx<=16)return Math.abs(x-272)<=7;
  if(tx===16&&ty>=15)return Math.abs(y-688)<=7||Math.abs(y-976)<=7||Math.abs(y-1200)<=7;
  if(obstacles.some(([a,b,w,h])=>x>a-5&&x<a+w+5&&y>b-5&&y<b+h+5))return false;
@@ -17,7 +17,7 @@ for(let i=0;i<N;i++)grid[i]=Number(pass(...point(i)));
 const places=[],add=(name,x,y,extra={})=>{let i=idx(x,y);if(!grid[i])throw Error('blocked '+name+' '+point(i));places.push({name,i,...extra})};
 town.routes.forEach((r,j)=>{let [x,y]=r[0];add(['家A','家B','家C','家D','家E','ショップ','カフェ','本屋'][j],x,Math.ceil((y+7)/4)*4,{door:[x,y]})});
 let bi=0;
-for(let o of objects.filter(o=>o.id.startsWith('bench-'))){
+for(let o of objects.filter(o=>o.id.startsWith('bench-')).slice(0,3)){
  let horizontal=o.id==='bench-x',name=['噴水の奥','噴水の左','川辺'][bi++];
  for(let t of [-12,12]){let x=o.x+(horizontal?t:0),y=o.y+(horizontal?0:t);add(name+'のベンチ',x+(horizontal?0:20),y+(horizontal?20:0),{seat:[x,y],face:horizontal?'left':'right',owner:o})}
 }
@@ -25,6 +25,12 @@ const table=objects.find(o=>o.id==='terrace-inward');
 for(let side of [-1,1])add('テラス',table.x+side*36,412,{seat:[table.x+(side<0?-40:26),table.y],owner:table,face:side<0?'right':'left'});
 add('噴水前',272,780);add('桜のそば',360,620);add('木橋のたもと',572,688);add('石橋のたもと',272,452);add('噴水前',320,776);add('桜のそば',380,660);
 (town.homeDoors||[]).forEach(([x,y],j)=>add('家'+'FGHIJK'[j],x,Math.ceil((y+7)/4)*4,{door:[x,y]}));
+// Pond district (east expansion): shore viewpoints on the ring-road spurs,
+// the east pergola and the north/south park paths. Appended after the home
+// doors so every earlier place index keeps its meaning.
+add('池の北岸',1104,368);add('池の東岸',1328,656);add('池の南岸',1104,912);add('池の西岸',848,688);
+add('池の東の藤棚',1520,656);add('池の北の公園',1296,240);add('池の南の公園',1296,1040);
+add('池の北西の岸',912,464);add('池の南西の岸',912,816);
 const fields=new Map;
 function field(goal){
  if(fields.has(goal))return fields.get(goal);
