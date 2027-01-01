@@ -87,7 +87,7 @@
 <div class="hint" id="hint">住人をタップすると様子が見られます</div>
 <div class="panel" id="panel"><h3 id="panelTitle">街の地図</h3><div id="panelBody"></div></div><button id="housePeekReturn" type="button">家の一覧に戻る</button>
 <div class="status" id="residentStatus"></div><nav class="nav"><button class="active" data-tab="walk"><span class="ico">⌁</span>さんぽ</button><button data-tab="residents"><span class="ico">♙</span>住人</button><button data-tab="relations"><span class="ico">♡</span>関係</button><button data-tab="homes"><span class="ico">⌂</span>家</button><button data-tab="memories"><span class="ico">▤</span>ログ</button></nav></div>
-<script src="./assets/v3/town.js"></script><script src="./assets/v3/walk.js"></script><script src="./assets/sprites-data.js"></script><script src="./assets/room-images.js"></script><script>
+<script src="./assets/v3/town.js"></script><script src="./assets/v3/walk.js?v=304"></script><script src="./assets/sprites-data.js"></script><script src="./assets/room-images.js"></script><script>
 (()=>{
 const iso=makeTown(town,catalog),K=1.5;
 function xy(u,v){return {x:950+K*(14+u-v),y:1350+K*((u+v)/2-396)}}
@@ -266,7 +266,7 @@ function buildBackdrop(){
   p.fillStyle='#4c9cba';p.fillRect(Math.round(x)+3,Math.round(y),6,2);
   if(i%3===0){p.fillStyle='#f2a7c3';p.fillRect(Math.round(x)-2,Math.round(y)-6,3,3)}}
 }
-Promise.all(catalog.map(a=>new Promise((ok,no)=>{let im=new Image();im.onload=()=>{art.set(a.id,im);ok()};im.onerror=no;im.src=a.src}))).then(()=>{let g=floor.getContext('2d');for(let o of [...iso.ground,...crossings])paint(g,o);buildBackdrop();prepared=true});
+Promise.all([...iso.by.values()].map(a=>new Promise((ok,no)=>{let im=new Image();im.onload=()=>{art.set(a.id,im);ok()};im.onerror=no;im.src=a.src}))).then(()=>{let g=floor.getContext('2d');for(let o of [...iso.ground,...crossings])paint(g,o);buildBackdrop();prepared=true});
 const renderedResidents=new Map();
 function isoDraw(){
  renderedResidents.clear();
@@ -501,7 +501,7 @@ const ROAD_CLEARANCE_PROBE={id:'road-clearance-probe',x:-10000,y:-10000,action:'
 const SAVE_BACKUP_KEY=SAVE_KEY+'.backup';
 const SAVE_BEFORE_IMPORT_KEY=SAVE_KEY+'.before-import';
 let foreignSave=false,saveWritesBlocked=false,saveReady=false,loadedSaveData=null,saveWarningMessage='';
-const TOWN_LAYOUT_REVISION=303;let previousTownRevision=0;
+const TOWN_LAYOUT_REVISION=304;let previousTownRevision=0;
 // 家具・住居データ。購入者、所有者、利用者、設置場所を独立して管理する。
 const furnitureCatalog={
  bed:{id:'bed',name:'ベッド',price:1800,rooms:['bedroom'],actions:['sleep','rest'],capacity:2,ownership:'household',unique:'household',size:{w:2,h:2}},
@@ -538,6 +538,7 @@ PAINTED_FLOWER_SPOTS.forEach((p,i)=>Object.assign(p,spot([17,20,14][i])));
 // pergola and the park paths join the ordinary stroll pool, so residents
 // head around the pond on their own.
 PAINTED_WALK_SPOTS.push(
+ ...iso.places.flatMap((p,i)=>p.landmark?[{id:p.landmark,label:p.name,...spot(i)}]:[]),
  {id:'pond-north',label:'池の北岸',...spot(28)},{id:'pond-east',label:'池の東岸',...spot(29)},
  {id:'pond-south',label:'池の南岸',...spot(30)},{id:'pond-west',label:'池の西岸',...spot(31)},
  {id:'pond-pergola',label:'池の東の藤棚',...spot(32)},

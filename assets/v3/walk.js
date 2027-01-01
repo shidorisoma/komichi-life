@@ -1,5 +1,64 @@
 function makeTown(town,catalog){
 const by=new Map(catalog.map(a=>[a.id,a])), objects=town.placements.filter(o=>o.layer===5),ground=town.placements.filter(o=>o.layer<5);
+// Revision 304. Keep the generated town.js immutable. Each row gives the
+// centre, collision dimensions, image anchor and door approach in map units.
+// Approaches are outdoor stroll stops, never home slots or indoor gates.
+const east=[
+ ['bakery','パン屋',858,88,92,58,81,96,880,128],
+ ['flower-shop','花屋',1080,84,86,72,85,110,1072,132],
+ ['restaurant','レストラン',1318,88,100,62,87,94,1296,132],
+ ['bar','バー',1496,248,60,80,76,81,1536,240],
+ ['apartments','集合住宅',1008,1104,222,56,145,157,1008,1144],
+ ['library','図書館',1416,1096,132,62,103,90,1392,1140]
+];
+const paths=[];
+for(const [id,label,x,y,w,h,ax,ay,dx,dy] of east){
+ by.set(id,{id,label,group:'buildings',src:'./assets/v3/east/'+id+'.png',
+  anchor:{x:ax,y:ay},footprint:[{x:-w/2,y:-h/2,width:w,height:h}]});
+ objects.push({id,x,y,layer:5});
+ // Overlap a short stone path with the doorstep and the nearest avenue.
+ if(id==='bar'){
+  paths.push([x+w/2,dy-7,1552,dy+7]);
+  ground.push({id:'road-a',layer:3,x:1520,y:dy-16});
+ }else{
+  const end=y<160?176:1200;
+  for(const u of id==='apartments'?[dx-72,dx,dx+72]:[dx]){
+   paths.push([u-7,y+h/2,u+7,end]);
+   for(let v=Math.floor(y+h/2)-16;v<end-12;v+=16)
+    ground.push({id:'road-5',layer:3,x:u-16,y:v});
+  }
+ }
+}
+// Keep planting beds and trunks off the wider stone strips.
+const moves=new Map([
+ ['1520,608',[1504,608]],['1568,544',[1600,544]],['1568,736',[1600,736]],['928,864',[958,864]],
+ ['757,789',[712,750]],['752,896',[804,888]],['752,1040',[800,1032]],['960,240',[914,258]],['1184,224',[1136,256]],
+ ['792,179',[802,132]],['208,1184',[208,1156]],['448,1184',[452,1152]],
+ ['768,1184',[800,1156]],['64,1184',[48,1156]],['1248,192',[1248,212]],
+ ['1088,1216',[1110,1236]],['1376,1216',[1340,1238]],['1504,1120',[1492,1018]],
+ ['1504,1232',[1532,1236]],['960,1232',[876,1232]]
+]);
+objects.forEach((o,i)=>{
+ const pos=moves.get(o.x+','+o.y);
+ if(pos)objects[i]={...o,x:pos[0],y:pos[1]};
+});
+// Remove only plantings occupying new lots or their front paths.
+for(let i=objects.length-1;i>=0;i--){
+ const o=objects[i];
+ if(/^(tree-|flowers-|shrub|lavender|sunflower)/.test(o.id)&&east.some(
+  ([id,,x,y,w,h,,,dx])=>Math.abs(o.x-x)<w/2+18&&Math.abs(o.y-y)<h/2+20||
+    id!=='bar'&&Math.abs(o.x-dx)<28&&o.y>y&&o.y<(y<160?192:1216)))objects.splice(i,1);
+}
+// The x axis runs down-right on screen. Widen long avenues with two
+// overlapping strips of the original 24-unit stone, leaving bridges narrow.
+const avenues=new Set();
+for(const o of ground.slice()){
+ if(o.layer!==2||![160,320,960,1184].includes(o.y)||!o.id.startsWith('road-'))continue;
+ const mask=by.get(o.id).connections;
+ if((mask&10)!==10)continue;
+ avenues.add(o.x/32+64*o.y/32);
+ for(const offset of [-8,8])ground.push({...o,id:'road-a',layer:3,y:o.y+offset});
+}
 const W=416,H=328,N=W*H,grid=new Uint8Array(N),idx=(x,y)=>Math.round(x/4)+W*Math.round(y/4),point=i=>[i%W*4,Math.floor(i/W)*4];
 const obstacles=objects.flatMap(o=>by.get(o.id).footprint.map(b=>[o.x+b.x,o.y+b.y,b.width,b.height,o.id]));
 const paved=new Map(ground.filter(o=>o.layer==2).map(o=>[o.x/32+64*o.y/32,o.id]));
@@ -9,6 +68,8 @@ function pass(x,y){
  if(ty===15&&tx<=16)return Math.abs(x-272)<=7;
  if(tx===16&&ty>=15)return Math.abs(y-688)<=7||Math.abs(y-976)<=7||Math.abs(y-1200)<=7;
  if(obstacles.some(([a,b,w,h])=>x>a-5&&x<a+w+5&&y>b-5&&y<b+h+5))return false;
+ if(avenues.has(tx+ty*64)&&Math.abs(v)<=14)return true;
+ if(paths.some(([a,b,c,d])=>x>=a&&x<=c&&y>=b&&y<=d))return true;
  if(id==='plaza'||Math.hypot(x-272,y-688)<=140)return true;
  if(id){let mask=parseInt(id.split('-')[1],16);if(Math.abs(u)<=7&&(Math.abs(v)<=7||mask&(v>0?4:1))||Math.abs(v)<=7&&(mask&(u>0?2:8)))return true}
  return x>=376&&x<=460&&y>=410&&y<=416||x>=728&&x<=752&&y>=552&&y<=592;
@@ -31,6 +92,7 @@ add('噴水前',272,780);add('桜のそば',360,620);add('木橋のたもと',57
 add('池の北岸',1104,368);add('池の東岸',1328,656);add('池の南岸',1104,912);add('池の西岸',848,688);
 add('池の東の藤棚',1520,656);add('池の北の公園',1296,240);add('池の南の公園',1296,1040);
 add('池の北西の岸',912,464);add('池の南西の岸',912,816);
+for(const [landmark,label,,,,,,,x,y] of east)add(label+'前',x,y,{landmark});
 const fields=new Map;
 function field(goal){
  if(fields.has(goal))return fields.get(goal);
