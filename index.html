@@ -87,7 +87,7 @@
 <div class="hint" id="hint">住人をタップすると様子が見られます</div>
 <div class="panel" id="panel"><h3 id="panelTitle">街の地図</h3><div id="panelBody"></div></div><button id="housePeekReturn" type="button">家の一覧に戻る</button>
 <div class="status" id="residentStatus"></div><nav class="nav"><button class="active" data-tab="walk"><span class="ico">⌁</span>さんぽ</button><button data-tab="residents"><span class="ico">♙</span>住人</button><button data-tab="relations"><span class="ico">♡</span>関係</button><button data-tab="homes"><span class="ico">⌂</span>家</button><button data-tab="memories"><span class="ico">▤</span>ログ</button></nav></div>
-<script src="./assets/v3/town.js"></script><script src="./assets/v3/walk.js?v=305"></script><script src="./assets/sprites-data.js"></script><script src="./assets/room-images.js"></script><script>
+<script src="./assets/v3/town.js"></script><script src="./assets/v3/walk.js?v=307"></script><script src="./assets/sprites-data.js"></script><script src="./assets/room-images.js"></script><script>
 (()=>{
 const iso=makeTown(town,catalog),K=1.5;
 function xy(u,v){return {x:950+K*(14+u-v),y:1350+K*((u+v)/2-396)}}
@@ -501,7 +501,7 @@ const ROAD_CLEARANCE_PROBE={id:'road-clearance-probe',x:-10000,y:-10000,action:'
 const SAVE_BACKUP_KEY=SAVE_KEY+'.backup';
 const SAVE_BEFORE_IMPORT_KEY=SAVE_KEY+'.before-import';
 let foreignSave=false,saveWritesBlocked=false,saveReady=false,loadedSaveData=null,saveWarningMessage='';
-const TOWN_LAYOUT_REVISION=305;let previousTownRevision=0;
+const TOWN_LAYOUT_REVISION=307;let previousTownRevision=0;
 // 家具・住居データ。購入者、所有者、利用者、設置場所を独立して管理する。
 const furnitureCatalog={
  bed:{id:'bed',name:'ベッド',price:1800,rooms:['bedroom'],actions:['sleep','rest'],capacity:2,ownership:'household',unique:'household',size:{w:2,h:2}},

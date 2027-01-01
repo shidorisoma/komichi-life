@@ -452,10 +452,10 @@ test('town expanded east around the pond with reachable shore spots',()=>{
  // New road connection tiles exist for the ring junctions.
  for(const id of ['road-3','road-7','road-8'])assert(q.iso.by.has(id),id+' in catalog');
  const html=fs.readFileSync(require('path').join(__dirname,'..','index.html'),'utf8');
- assert(html.includes('TOWN_LAYOUT_REVISION=305'),'layout revision bumped for migration');
+ assert(html.includes('TOWN_LAYOUT_REVISION=307'),'layout revision bumped for migration');
 });
 
-test('east front paths, street widths and connected walk grid',()=>{
+test('shuffled front paths, street widths and connected walk grid',()=>{
  const q=loadModel(),m=q.iso;
  const field=m.field(m.places[0].i);
  for(let i=0;i<m.grid.length;i++)if(m.grid[i]&&field[i]<0)assert.fail('isolated '+m.point(i));
@@ -468,7 +468,7 @@ test('east front paths, street widths and connected walk grid',()=>{
   const [u,v]=m.point(p.i),box=m.by.get(o.id).footprint[0];
   assert(box.height>=68,o.id+' depth at least house-medium');
   assert(v>o.y+box.height/2&&Math.abs(u-o.x)<box.width/2,o.id+' entrance faces +y');
-  for(let y=v;y<=(o.y<160?176:1200);y+=4)assert(m.pass(u,y),o.id+' clear path');
+  for(let y=v;y<=[176,368,976,1200].find(end=>end>=v);y+=4)assert(m.pass(u,y),o.id+' clear path');
   assert(q.PAINTED_WALK_SPOTS.some(s=>s.id===o.id));
   assert(fs.existsSync(require('path').join(__dirname,'..',m.by.get(o.id).src)));
   for(const home of q.HOME_SPOT)m.path(m.places[home].i,p.i);
@@ -484,5 +484,22 @@ test('east front paths, street widths and connected walk grid',()=>{
  }
 });
 
+test('shuffled lots preserve house identity, service doors and clear approaches',()=>{
+ const q=loadModel(),m=q.iso;
+ const homes=m.objects.filter(o=>o.id.startsWith('house-'));
+ const keys=[...q.HOME_SPOT,5,6,7];
+ const buildings=[...homes,...['shop','cafe','bookshop'].map(id=>m.objects.find(o=>o.id===id))];
+ buildings.forEach((o,j)=>{
+  const p=m.places[keys[j]],box=m.by.get(o.id).footprint[0];
+  const [x,y]=m.point(p.i);
+  assert(Math.abs(x-o.x)<box.width/2 && y>o.y+box.height/2,o.id+' aligned');
+  assert(!m.pass(o.x,o.y),o.id+' occupied');
+  const end=[176,368,976,1200].find(v=>v>=y);
+  for(let v=y;v<=end;v+=4)assert(m.pass(x,v),o.id+' clear approach '+[x,v]);
+ });
+ assert.equal(new Set(keys.map(i=>m.places[i].i)).size,14);
+ assert(homes.some(o=>o.x>850));
+ assert(m.objects.some(o=>o.id==='bar'&&o.y>1000));
+});
 if(failures){console.error(failures+' failures');process.exit(1)}
 console.log('all space-port tests passed');
