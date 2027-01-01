@@ -76,7 +76,7 @@ for(const [lot,key] of Object.entries(occupants)){
  if(key>=37){
   const row=east[key-37],offset=row[8]-row[2];
   row[2]=x-offset;row[3]=y-1-row[5]/2;
-  row[8]=x;row[9]=Math.ceil((y+7)/4)*4;
+  row[8]=x;row[9]=Math.ceil((y+14)/4)*4;
  }else{
   const i=buildings.get(key),o=objects[i],p=by.get(o.id).interactions[0].point;
   objects[i]={...o,x:x-Math.round(p.x),y:y-p.y};
@@ -154,16 +154,21 @@ function deckHeight(x,y){
  const stone=o.id.endsWith('-y'),t=(stone?y-o.y:x-o.x)/32;
  return stone?15*(1-t*t):7*Math.min(1,(1-Math.abs(t))*4);
 }
+// Keep the feet clear of painted thresholds, planters and flared roots.
+const frontGap=id=>id==='library'?20:id==='apartments'?16:14;
 const buckets=new Map(),foot=5,solids=[];
 const cell=(x,y)=>Math.floor(x/32)+64*Math.floor(y/32);
 for(const o of objects.filter(vegClearOfWater)){
  for(const rect of by.get(o.id).footprint){
   const a=o.x+rect.x,b=o.y+rect.y,w=rect.width,h=rect.height;
   const round=/^(tree-|flowers-|shrub|lavender|sunflower|planter-round|fountain)/.test(o.id);
-  const shape={o,a,b,w,h,round};
+  const building=by.get(o.id).group==='buildings';
+  const margin=o.id.startsWith('tree-')?10:foot;
+  const front=building?frontGap(o.id)-foot:0;
+  const shape={o,a,b,w,h:h+front,round,margin};
   solids.push(shape);
-  for(let i=Math.floor((a-foot)/32);i<=Math.floor((a+w+foot)/32);i++)
-   for(let j=Math.floor((b-foot)/32);j<=Math.floor((b+h+foot)/32);j++){
+  for(let i=Math.floor((a-margin)/32);i<=Math.floor((a+w+margin)/32);i++)
+   for(let j=Math.floor((b-margin)/32);j<=Math.floor((b+h+front+margin)/32);j++){
     const k=i+64*j;
     if(!buckets.has(k))buckets.set(k,[]);
     buckets.get(k).push(shape);
@@ -172,9 +177,9 @@ for(const o of objects.filter(vegClearOfWater)){
 }
 function solidAt(x,y){
  const set=buckets.get(cell(x,y));if(!set)return;
- for(const {o,a,b,w,h,round} of set){
+ for(const {o,a,b,w,h,round,margin} of set){
   const dx=Math.abs(x-a-w/2),dy=Math.abs(y-b-h/2);
-  if(round?(dx/(w/2+foot))**2+(dy/(h/2+foot))**2<1:
+  if(round?(dx/(w/2+margin))**2+(dy/(h/2+margin))**2<1:
      Math.max(0,dx-w/2)**2+Math.max(0,dy-h/2)**2<foot*foot)return o;
  }
 }
@@ -228,7 +233,7 @@ for(let i=0;i<N;i++){
  if(grid[i-W]&&clear(x,y-4,x,y)){links[i-W]|=4;links[i]|=8}
 }
 const places=[],add=(name,x,y,extra={})=>{let i=idx(x,y);if(!grid[i])throw Error('blocked '+name+' '+point(i));places.push({name,i,...extra})};
-town.routes.forEach((r,j)=>{let [x,y]=doors.get(j);add(['家A','家B','家C','家D','家E','ショップ','カフェ','本屋'][j],x,Math.ceil((y+7)/4)*4,{door:[x,y]})});
+town.routes.forEach((r,j)=>{let [x,y]=doors.get(j);add(['家A','家B','家C','家D','家E','ショップ','カフェ','本屋'][j],x,Math.ceil((y+14)/4)*4,{door:[x,y]})});
 const benchSpots=[];
 function registerBench(o,i){
  const horizontal=o.id==='bench-x',name=['噴水の奥','噴水の左','川辺','池の北岸','池の東岸','池の南岸','池の西岸','池の北西'][i];
@@ -242,14 +247,17 @@ function registerBench(o,i){
 benches.slice(0,3).forEach(registerBench);
 for(let side of [-1,1])add('テラス',table.x+side*36,412,{seat:[table.x+(side<0?-40:26),table.y],owner:table,face:side<0?'right':'left'});
 add('噴水前',272,780);add('桜のそば',360,620);add('木橋のたもと',572,688);add('石橋のたもと',272,452);add('噴水前',320,776);add('桜のそば',380,660);
-town.homeDoors.forEach((_,j)=>{const [x,y]=doors.get(22+j);add('家'+'FGHIJK'[j],x,Math.ceil((y+7)/4)*4,{door:[x,y]})});
+town.homeDoors.forEach((_,j)=>{const [x,y]=doors.get(22+j);add('家'+'FGHIJK'[j],x,Math.ceil((y+14)/4)*4,{door:[x,y]})});
 // Pond district (east expansion): shore viewpoints on the ring-road spurs,
 // the east pergola and the north/south park paths. Appended after the home
 // doors so every earlier place index keeps its meaning.
 add('池の北岸',1104,368);add('池の東岸',1328,656);add('池の南岸',1104,912);add('池の西岸',848,688);
 add('池の東の藤棚',1520,656);add('池の北の公園',1296,240);add('池の南の公園',1296,1040);
 add('池の北西の岸',912,464);add('池の南西の岸',912,816);
-for(const [landmark,label,,,,,,,x,y] of east)add(label+'前',x,y,{landmark});
+for(const [landmark,label,,cy,,height,,,x,y] of east){
+ const safeY=Math.ceil((cy+height/2+frontGap(landmark))/4)*4;
+ add(label+'前',x,Math.max(y,safeY),{landmark});
+}
 benches.slice(3).forEach((o,j)=>registerBench(o,j+3));
 const fields=new Map;
 function field(goal){

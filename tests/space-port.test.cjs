@@ -9,7 +9,7 @@ const storage={};const b={console:{...console,warn:noop},Math,Date,Set,Map,WeakM
 function loadModel(){
  for(const key of Object.keys(storage))delete storage[key];
  vm.createContext(b);
- const exported='globalThis.qa={uv,xy,isoRoute,availableBenchSeats,chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,POND,pondDist,backdropScatter,STREAM,streamV,streamHalf,streamDist,waterDist,bankDist,confluencePaint,vegClearOfWater,layers,crossings,residentialPlots,PAINTED_WALK_SPOTS,PAINTED_FLOWER_SPOTS,town,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
+ const exported='globalThis.qa={residentDepth,sceneryDepth,isOutdoorResident,uv,xy,isoRoute,availableBenchSeats,chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,POND,pondDist,backdropScatter,STREAM,streamV,streamHalf,streamDist,waterDist,bankDist,confluencePaint,vegClearOfWater,layers,crossings,residentialPlots,PAINTED_WALK_SPOTS,PAINTED_FLOWER_SPOTS,town,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);b.qa.paintedTownArt.complete=true;b.qa.paintedTownArt.naturalWidth=1122;b.qa.paintedTownArt.naturalHeight=1402;return b.qa;
 }
 const assert=require('assert').strict;let failures=0;
@@ -533,5 +533,89 @@ test('two residents can pass on the stream bridge without touching',()=>{
  assert.equal(a.phaseState,'staying');assert.equal(b.phaseState,'staying');
 });
 
+test('feet stay outside thresholds and roots, including the far apartment entrance',()=>{
+ const q=loadModel(),m=q.iso;
+ for(const o of m.objects){
+  const a=m.by.get(o.id);
+  if(a.group==='buildings'){
+   const r=a.footprint[0],front=o.y+r.y+r.height;
+   assert(!m.pass(o.x,front+10));
+   for(const u of [o.x+r.x+8,o.x,o.x+r.x+r.width-8]){
+    assert(q.residentDepth(u,front+16)>q.sceneryDepth(o),o.id+' front');
+    assert(q.residentDepth(u,o.y+r.y-8)<q.sceneryDepth(o),o.id+' back');
+   }
+  }else if(o.id.startsWith('tree-')&&q.vegClearOfWater(o)){
+   assert(m.solidAt(o.x+17,o.y));
+   assert(q.residentDepth(o.x-18,o.y-18)<q.sceneryDepth(o));
+   assert(q.residentDepth(o.x+18,o.y+18)>q.sceneryDepth(o));
+  }
+ }
+});
+
+test('six simultaneous departures are released separately',()=>{
+ const q=loadModel(),g=q.gates[0],to=q.gates[2];
+ for(let i=0;i<4;i++)q.addResident({name:'同居'+i});
+ for(const p of q.chars)Object.assign(p,g,{action:'walk',phaseState:'moving',tx:to.x,ty:to.y,routePoints:q.isoRoute(g.x,g.y,to.x,to.y),routeIndex:1,stay:1000});
+ const times=new Map;
+ for(let k=0;k<160;k++){
+  q.trafficStep(.08);
+  for(const p of q.chars)if(!times.has(p)&&Math.hypot(p.x-g.x,p.y-g.y)>.1)times.set(p,k);
+ }
+ assert.equal(times.size,6);
+ const frames=[...times.values()];
+ for(let j=1;j<6;j++)assert(frames[j]-frames[j-1]>=6,frames.join(','));
+});
+
+test('walkers diverging beyond an intersection do not keep yielding',()=>{
+ const q=loadModel();
+ for(const [i,[u,v,x,y]] of [[276,368,312,368],[272,372,272,400]].entries()){
+  const from=q.xy(u,v),to=q.xy(x,y);
+  assert(q.iso.clear(u,v,x,y));
+  Object.assign(q.chars[i],from,{phaseState:'moving',action:'walk',tx:to.x,ty:to.y,routePoints:[from,to],routeIndex:1});
+ }
+ q.trafficStep(.08);
+ for(const p of q.chars)assert(Math.hypot(p.x-p.routePoints[0].x,p.y-p.routePoints[0].y)>4);
+});
+
+test('opposing traffic clears all five bridge decks',()=>{
+ const q=loadModel(),m=q.iso;
+ for(const o of m.objects.filter(o=>o.id.startsWith('bridge-'))){
+  const end=d=>o.id.endsWith('-y')?q.xy(o.x,o.y+d):q.xy(o.x+d,o.y);
+  q.chars.forEach((p,i)=>{
+   const d=i?32:-32,from=end(d),to=end(-d);
+   Object.assign(p,from,{phaseState:'moving',action:'walk',tx:to.x,ty:to.y,routePoints:q.isoRoute(from.x,from.y,to.x,to.y),routeIndex:1,stay:1000});
+  });
+  for(let k=0;k<80;k++){
+   q.trafficStep(.08);
+   const [[x,y],[u,v]]=q.chars.map(p=>q.uv(p.x,p.y));
+   assert(Math.hypot(x-u,y-v)>=10,o.id+' lane separation');
+  }
+  assert(q.chars.every(p=>p.phaseState==='staying'),o.id);
+ }
+});
+
+if(process.env.TOWN_WEEK==='1')test('nine residents, seven simulated days',()=>{
+ let seed=309;
+ b.Math=Object.create(Math);
+ b.Math.random=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
+ const q=loadModel(),prev=new Map();
+ for(let j=2;j<9;j++)q.addResident({name:'テスト'+j});
+ assert.equal(q.chars.length,9);
+ q.setClock(7,0,2);q.setReplaying(true);
+ let checks=0;
+ for(let i=0;i<7*1440;i++){
+  q.advanceOneMinute();q.tickLife();q.stepResidents(1);
+  for(const p of q.chars){
+   if(!q.isOutdoorResident(p)){prev.delete(p);continue}
+   checks++;
+   assert(q.iso.pass(...q.uv(p.x,p.y)),p.name+' blocked at minute '+i);
+   const a=prev.get(p);
+   const t=a&&p.phaseState==='moving'&&a.x===p.x&&a.y===p.y?a.t+1:0;
+   assert(t<10,p.name+' stalled at minute '+i);
+   prev.set(p,{x:p.x,y:p.y,t});
+  }
+ }
+ console.log({checks});
+});
 if(failures){console.error(failures+' failures');process.exit(1)}
 console.log('all space-port tests passed');
