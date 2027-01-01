@@ -246,7 +246,7 @@ function registerBench(o,i){
 }
 benches.slice(0,3).forEach(registerBench);
 for(let side of [-1,1])add('テラス',table.x+side*36,412,{seat:[table.x+(side<0?-40:26),table.y],owner:table,face:side<0?'right':'left'});
-add('噴水前',272,780);add('桜のそば',360,620);add('木橋のたもと',572,688);add('石橋のたもと',272,452);add('噴水前',320,776);add('桜のそば',380,660);
+add('噴水前',196,756);add('桜のそば',328,668);add('木橋のたもと',572,688);add('石橋のたもと',272,452);add('噴水前',216,736);add('桜のそば',340,640);
 town.homeDoors.forEach((_,j)=>{const [x,y]=doors.get(22+j);add('家'+'FGHIJK'[j],x,Math.ceil((y+14)/4)*4,{door:[x,y]})});
 // Pond district (east expansion): shore viewpoints on the ring-road spurs,
 // the east pergola and the north/south park paths. Appended after the home

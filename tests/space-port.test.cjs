@@ -9,7 +9,7 @@ const storage={};const b={console:{...console,warn:noop},Math,Date,Set,Map,WeakM
 function loadModel(){
  for(const key of Object.keys(storage))delete storage[key];
  vm.createContext(b);
- const exported='globalThis.qa={residentDepth,sceneryDepth,isOutdoorResident,uv,xy,isoRoute,availableBenchSeats,chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,POND,pondDist,backdropScatter,STREAM,streamV,streamHalf,streamDist,waterDist,bankDist,confluencePaint,vegClearOfWater,layers,crossings,residentialPlots,PAINTED_WALK_SPOTS,PAINTED_FLOWER_SPOTS,town,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
+ const exported='globalThis.qa={mapTransform,chatClear,residentDepth,sceneryDepth,isOutdoorResident,uv,xy,isoRoute,availableBenchSeats,chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,POND,pondDist,backdropScatter,STREAM,streamV,streamHalf,streamDist,waterDist,bankDist,confluencePaint,vegClearOfWater,layers,crossings,residentialPlots,PAINTED_WALK_SPOTS,PAINTED_FLOWER_SPOTS,town,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);b.qa.paintedTownArt.complete=true;b.qa.paintedTownArt.naturalWidth=1122;b.qa.paintedTownArt.naturalHeight=1402;return b.qa;
 }
 const assert=require('assert').strict;let failures=0;
@@ -335,9 +335,9 @@ test('house number badges sit just above each roof',()=>{
  const points=houses.map((o,i)=>{
   const a=q.iso.by.get(o.id),p=q.houseBadgePoint(i);
   // Independent recomputation of the building image top-center in world coords.
-  const fx=1318+o.x-o.y-a.anchor.x+a.size[0]/2,fy=Math.round(104+(o.x+o.y)/2-a.anchor.y);
-  assert(Math.abs(p.x-(950+1.5*(fx-1096)))<0.01,'badge '+(i+1)+' x matches roof center');
-  assert(Math.abs(p.y-(1350+1.5*(fy-604)))<0.01,'badge '+(i+1)+' y matches roof top');
+  const center=q.xy(o.x,o.y);
+  assert(Math.abs(p.x-(center.x+1.5*(a.size[0]/2-a.anchor.x)))<0.01,'badge '+(i+1)+' x matches roof center');
+  assert(Math.abs(p.y-(center.y-1.5*a.anchor.y))<=.76,'badge '+(i+1)+' y matches roof top');
   return p;
  });
  for(let i=0;i<11;i++)for(let j=i+1;j<11;j++)
@@ -616,6 +616,42 @@ if(process.env.TOWN_WEEK==='1')test('nine residents, seven simulated days',()=>{
   }
  }
  console.log({checks});
+});
+test('town raster, walk nodes, and scenery use one screen projection',()=>{
+ const q=loadModel(),m=q.iso;
+ let x=0,y=0,s=1;
+ q.mapTransform({translate(a,b){x+=s*a;y+=s*b},scale(a,b){assert.equal(a,b);s*=a}});
+ function check(u,v){
+  const p=q.xy(u,v),fx=q.town.origin.x+u-v,fy=q.town.origin.y+(u+v)/2;
+  assert(Math.abs(p.x-x-s*fx)<1e-6&&Math.abs(p.y-y-s*fy)<1e-6);
+  assert.deepEqual(Array.from(q.uv(x+s*fx,y+s*fy)),[u,v]);
+ }
+ m.grid.forEach((pass,i)=>{if(pass)check(...m.point(i))});
+ for(const o of m.objects)check(o.x,o.y);
+ // Previously the screen displacement put this path on the unbridged river.
+ assert(m.pass(752,616)&&!m.pass(528,616));
+ assert(!m.pass(626,602));
+});
+
+test('a social pair walks to visible reserved stops even when starting close',()=>{
+ const q=loadModel(),[a,b]=q.chars;
+ const pos=i=>q.xy(...q.iso.point(q.iso.places[i].i));
+ for(const [i,j] of [[16,20],[17,21]])assert(q.chatClear(pos(i),pos(j)));
+ assert(!q.chatClear(q.xy(528,688),q.xy(524,688)));
+ assert(!q.chatClear(q.xy(272,780),q.xy(320,776)));
+ Object.assign(a,q.xy(272,176));Object.assign(b,q.xy(284,176));
+ for(const [p,i,j] of [[a,0,16],[b,1,20]]){
+  const t=pos(j);
+  assert(q.setAction(p,i,'social',t.x,t.y,'go','talk','stand',1000));
+ }
+ a.socialPartnerId=b.id;b.socialPartnerId=a.id;
+ q.trafficStep(.08);
+ assert([a,b].every(p=>p.phaseState==='moving'));
+ for(let n=0;n<900&&[a,b].some(p=>p.phaseState==='moving');n++)q.trafficStep(.08);
+ for(const [p,i] of [[a,16],[b,20]]){
+  assert.equal(p.phaseState,'staying');
+  assert.equal(p.x,pos(i).x);assert.equal(p.y,pos(i).y);
+ }
 });
 if(failures){console.error(failures+' failures');process.exit(1)}
 console.log('all space-port tests passed');

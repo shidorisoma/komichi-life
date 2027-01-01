@@ -87,11 +87,18 @@
 <div class="hint" id="hint">住人をタップすると様子が見られます</div>
 <div class="panel" id="panel"><h3 id="panelTitle">街の地図</h3><div id="panelBody"></div></div><button id="housePeekReturn" type="button">家の一覧に戻る</button>
 <div class="status" id="residentStatus"></div><nav class="nav"><button class="active" data-tab="walk"><span class="ico">⌁</span>さんぽ</button><button data-tab="residents"><span class="ico">♙</span>住人</button><button data-tab="relations"><span class="ico">♡</span>関係</button><button data-tab="homes"><span class="ico">⌂</span>家</button><button data-tab="memories"><span class="ico">▤</span>ログ</button></nav></div>
-<script src="./assets/v3/town.js"></script><script src="./assets/v3/walk.js?v=309"></script><script src="./assets/sprites-data.js"></script><script src="./assets/room-images.js"></script><script>
+<script src="./assets/v3/town.js"></script><script src="./assets/v3/walk.js?v=310"></script><script src="./assets/sprites-data.js"></script><script src="./assets/room-images.js"></script><script>
 (()=>{
 const iso=makeTown(town,catalog),K=1.5;
 function xy(u,v){return {x:950+K*(14+u-v),y:1350+K*((u+v)/2-396)}}
 function uv(x,y){let a=(x-950)/K-14,b=(y-1350)/K+396;return [b+a/2,b-a/2].map(n=>Math.round(n*1e6)/1e6)}
+// Keep saved world coordinates stable. The raster origin moves when the
+// town grows. Project terrain, scenery and sprites through the same origin.
+const mapZero=xy(0,0);
+function mapWorld(x,y){return {x:mapZero.x+K*(x-town.origin.x),y:mapZero.y+K*(y-town.origin.y)}}
+function mapTransform(g){
+ g.translate(mapZero.x,mapZero.y);g.scale(K,K);g.translate(-town.origin.x,-town.origin.y)
+}
 const walkable=[],reachable=iso.field(iso.places[0].i);
 for(let n=0;n<reachable.length;n++)if(reachable[n]>=0)walkable.push(n);
 function snap(x,y){
@@ -257,26 +264,29 @@ function isoDraw(){
  ctx.fillStyle='#95b356';ctx.fillRect(0,0,W,H);if(!prepared)return;
  ctx.save();let scale=Math.min(W/2470,H/3380)*zoom;
  ctx.translate(W/2,H/2);ctx.scale(scale,scale);ctx.translate(panX-950,panY-1350);
- function local(){ctx.translate(950,1350);ctx.scale(K,K);ctx.translate(-1096,-604)}
+ function local(){mapTransform(ctx)}
  const vw=W/(2*scale),vh=H/(2*scale),cxw=950-panX,cyw=1350-panY;
- if(backdropPattern){ctx.save();local();ctx.imageSmoothingEnabled=false;ctx.fillStyle=backdropPattern;ctx.fillRect(1096+(cxw-vw-950)/K,604+(cyw-vh-1350)/K,2*vw/K,2*vh/K);ctx.restore()}
+ if(backdropPattern){ctx.save();local();ctx.imageSmoothingEnabled=false;ctx.fillStyle=backdropPattern;ctx.fillRect(town.origin.x+(cxw-vw-mapZero.x)/K,town.origin.y+(cyw-vh-mapZero.y)/K,2*vw/K,2*vh/K);ctx.restore()}
  ctx.save();local();ctx.imageSmoothingEnabled=false;ctx.drawImage(floor,0,0);if(pondCanvas)ctx.drawImage(pondCanvas,pondBox.x,pondBox.y);for(let o of crossings)paint(ctx,o);ctx.restore();
  const corners=[[cxw-vw,cyw-vh],[cxw+vw,cyw-vh],[cxw-vw,cyw+vh],[cxw+vw,cyw+vh]].map(([x,y])=>uv(x,y));
  const scatter=backdropScatter(Math.min(...corners.map(c=>c[0]))-160,Math.min(...corners.map(c=>c[1]))-160,Math.max(...corners.map(c=>c[0]))+160,Math.max(...corners.map(c=>c[1]))+160).filter(o=>{const p=xy(o.x,o.y);return Math.abs(p.x-cxw)<vw+90&&Math.abs(p.y-cyw)<vh+90});
- let stack=[...layers.filter(vegClearOfWater),...scatter].map(o=>({z:sceneryDepth(o),draw(){ctx.save();local();paint(ctx,o);ctx.restore()}})),labels=[];
+ const bridgeLabels=[];
+ let stack=[...layers.filter(vegClearOfWater),...scatter].map(o=>({z:sceneryDepth(o),draw(){ctx.save();local();paint(ctx,o);ctx.restore()}}));
  chars.forEach((p,i)=>{
  if(!isOutdoorResident(p)||insideQueue.has(p))return;
  let staying=p.phaseState==='staying',seat=staying&&p.action==='bench'&&p.benchSeat?iso.places[iso.benchSpots[p.benchSeat.bench]+p.benchSeat.slot]:staying&&['cafe','date'].includes(p.action)?iso.places[14+p.cafeSeat]:null;
  let [u,v]=uv(p.x,p.y),q={...p};
  if(seat?.seat){Object.assign(q,xy(...seat.seat));q.y+=p.action==='bench'?-12:0}
- else q.y-=iso.deckHeight(u,v);
+ else q.y-=K*iso.deckHeight(u,v);
  if(staying&&p.action==='walk'&&[5,7].some(j=>Math.hypot(p.x-spot(j).x,p.y-spot(j).y)<2))return;
- renderedResidents.set(i,q);labels.push(q);stack.push({z:seat?.owner?seat.owner.x+seat.owner.y+85:residentDepth(u,v),draw(){drawChar(q,i,false);p.spriteDir=q.spriteDir}})
+ const onDeck=!!iso.deckAt(u,v);if(onDeck)bridgeLabels.push(q);
+ renderedResidents.set(i,q);stack.push({z:seat?.owner?seat.owner.x+seat.owner.y+85:residentDepth(u,v),draw(){drawChar(q,i,!onDeck);p.spriteDir=q.spriteDir}})
  });
  stack.sort((a,b)=>a.z-b.z).forEach(o=>o.draw());
- for(let o of crossings){ctx.save();local();let x=902+o.x-o.y,y=104+(o.x+o.y)/2,b=o.id.endsWith('y')?27:-27;ctx.beginPath();ctx.moveTo(x-55,y+4+b);ctx.lineTo(x+55,y+4-b);ctx.lineTo(x+55,y+60);ctx.lineTo(x-55,y+60);ctx.closePath();ctx.clip();paint(ctx,o);ctx.restore()}
+ for(let o of crossings){ctx.save();local();let x=town.origin.x+o.x-o.y,y=town.origin.y+(o.x+o.y)/2,b=o.id.endsWith('y')?27:-27;ctx.beginPath();ctx.moveTo(x-55,y+4+b);ctx.lineTo(x+55,y+4-b);ctx.lineTo(x+55,y+60);ctx.lineTo(x-55,y+60);ctx.closePath();ctx.clip();paint(ctx,o);ctx.restore()}
+ bridgeLabels.forEach(drawCharLabel);
  if(hour>=18||hour<7){ctx.fillStyle='rgba(33,39,80,'+(.34*(hour>=18?Math.min(1,(hour-18)/3):Math.min(1,(7-hour)/2)))+')';ctx.fillRect(-9000,-9000,20000,20000)}
- labels.forEach(drawCharLabel);
+
  if(houseNumberView)drawDoorNumbers(scale);
  ctx.restore()
 }
@@ -299,7 +309,7 @@ const houseObjects=iso.objects.filter(o=>o.id.startsWith('house-'));
 function houseBadgePoint(i){
  const o=houseObjects[i],a=iso.by.get(o.id);
  const fx=town.origin.x+o.x-o.y-a.anchor.x+a.size[0]/2,fy=Math.round(town.origin.y+(o.x+o.y)/2-a.anchor.y);
- return {x:950+K*(fx-1096),y:1350+K*(fy-604)}
+ return mapWorld(fx,fy)
 }
 function drawDoorNumbers(scale){
  for(let i=0;i<11;i++){
@@ -4152,59 +4162,42 @@ function mainRoadMeetingBlocked(x,y){const [u,v]=uv(x,y);return !!iso.deckAt(u,v
 
 
 
-function socialMeetingSpots(){
- const spots=[];
- for(const bench of WORLD_STREET_FURNITURE.benches){
-  if(bench.group==='cafe')continue;
-  if(bench.id==='south-bench'||bench.id==='south-bench-east')continue;
-  spots.push({x:bench.x,y:bench.y-14});
+// Use reserved, unobstructed pairs in the park. Never finish a trip
+// simply because two routes come within speaking distance.
+const meetingPairs=[[16,20],[17,21]];
+function socialMeetingSpots(){return meetingPairs.flat().map(spot)}
+function openConversationPoint(p){
+ const [u,v]=uv(p.x,p.y),z=residentDepth(u,v);
+ if(!iso.pass(u,v)||mainRoadMeetingBlocked(p.x,p.y))return false;
+ for(const o of layers){
+  if(sceneryDepth(o)<z||!vegClearOfWater(o))continue;
+  const a=iso.by.get(o.id);
+  if(a.group!=='buildings'&&!o.id.startsWith('tree-'))continue;
+  const x=u-v-o.x+o.y+a.anchor.x,y=(u+v-o.x-o.y)/2+a.anchor.y;
+  if(x>=-13&&x<=a.anchor.x*2+13&&y>=-20&&y<=a.anchor.y+90)return false;
  }
- const cherry=PAINTED_WALK_SPOTS.find(spot=>spot.id==='garden-cherry');
- if(cherry)spots.push({x:cherry.x,y:cherry.y});
- const plaza=getPlace('plaza');
- if(plaza)spots.push({x:plaza.x,y:plaza.y});
- return spots;
+ return true
 }
-let MEETING_CENTERS_BASE=null;
+function chatClear(a,b){
+ if(a.action==='bench'&&b.action==='bench'&&a.benchSeat&&b.benchSeat&&a.benchSeat.bench===b.benchSeat.bench)return true;
+ if(a.action==='cafe'&&b.action==='cafe')return true;
+ return openConversationPoint(a)&&openConversationPoint(b)&&movementSegmentClear(a.x,a.y,b.x,b.y)
+}
+function reservedPair(a,b){
+ return meetingPairs.some(pair=>pair.every(i=>{
+  const t=spot(i);return [a,b].some(p=>Math.hypot(t.x-p.tx,t.y-p.ty)<.1)
+ }))
+}
 function findSocialMeetingPoints(a,b,avoid){
- for(let [i,j] of Math.random()<.5?[[16,20],[17,21]]:[[17,21],[16,20]]){
- let first=spot(i),second=spot(j);if(chars.some(p=>p!==a&&p!==b&&[first,second].some(q=>Math.hypot(p.tx-q.x,p.ty-q.y)<30)))continue;
- return {first,second}}return null
+ for(const [i,j] of Math.random()<.5?meetingPairs:meetingPairs.slice().reverse()){
+  const first=spot(i),second=spot(j);
+  if(avoid&&Math.hypot((first.x+second.x)/2-avoid.x,(first.y+second.y)/2-avoid.y)<5)continue;
+  if(!chatClear(first,second))continue;
+  if(chars.some(p=>p!==a&&p!==b&&[first,second].some(q=>Math.hypot(p.tx-q.x,p.ty-q.y)<30||Math.hypot(p.x-q.x,p.y-q.y)<30)))continue;
+  return {first,second}
+ }
+ return null
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 function startSocialVisit(a,b,r,initiator,forcedScene=null){
  const meeting=findSocialMeetingPoints(a,b);
@@ -4313,7 +4306,7 @@ function scheduleSocialVisits(nowStamp){
  for(const candidate of candidates){pick-=candidate.weight;if(pick<=0){startSocialVisit(initiator,candidate.other,candidate.r,initiator);return}}
 }
 function socialMoodRecoveryRate(p){
- const partner=chars.find(other=>other.id!==p.id&&isOutdoorResident(other)&&isOutdoorResident(p)&&other.action==='social'&&other.phaseState==='staying'&&Math.hypot(other.x-p.x,other.y-p.y)<115);
+ const partner=chars.find(other=>other.id===p.socialPartnerId&&other.socialPartnerId===p.id&&isOutdoorResident(other)&&isOutdoorResident(p)&&other.action==='social'&&other.phaseState==='staying'&&Math.hypot(other.x-p.x,other.y-p.y)<115);
  if(!partner)return 0;
  const relation=relationshipFor(p,partner);
  if(!relation)return 0;
@@ -4489,7 +4482,7 @@ function tickLife(){
   // and writes nothing. Only two residents who are actually next to each
   // other, both standing or sitting still, sometimes strike up a real
   // conversation - and only that conversation counts.
-  const canChat=isOutdoorResident(a)&&isOutdoorResident(b)&&(a.phaseState==='staying'||a.phaseState==='idle')&&(b.phaseState==='staying'||b.phaseState==='idle')&&!isSocialBusy(a)&&!isSocialBusy(b)&&a.action!=='work'&&b.action!=='work'&&a.action!=='workInside'&&b.action!=='workInside'&&a.action!=='sleep'&&b.action!=='sleep'&&a.action!=='date'&&b.action!=='date'&&Math.hypot(a.x-b.x,a.y-b.y)<62;
+  const canChat=isOutdoorResident(a)&&isOutdoorResident(b)&&(a.phaseState==='staying'||a.phaseState==='idle')&&(b.phaseState==='staying'||b.phaseState==='idle')&&!isSocialBusy(a)&&!isSocialBusy(b)&&a.action!=='work'&&b.action!=='work'&&a.action!=='workInside'&&b.action!=='workInside'&&a.action!=='sleep'&&b.action!=='sleep'&&a.action!=='date'&&b.action!=='date'&&Math.hypot(a.x-b.x,a.y-b.y)<62&&chatClear(a,b);
   if(canChat&&nowStamp-relation.lastChatStamp>=120&&Math.random()<.06){
    relation.lastChatStamp=nowStamp;
    const gainFactors=relationGainFactors(relation);
@@ -4616,12 +4609,6 @@ function moveWithPassing(p,dt){
 function stepResidentReplay(p,i,dt){
  p.phase+=dt;
  if(p.phaseState==='moving'){
-  if(p.action==='social'&&p.socialPartnerId){
-   const partner=residentById(p.socialPartnerId);
-   if(partner&&partner.action==='social'&&partner.socialPartnerId===p.id&&Math.hypot(partner.x-p.x,partner.y-p.y)<=90){
-    p.tx=p.x;p.ty=p.y;arrive(p,i);return;
-   }
-  }
   // Route repairs and offline simulation use the same swept foot test.
   // Never fall back to a straight jump to the destination.
   let budget=dt*58.8;
@@ -5005,6 +4992,14 @@ if(t==='memories'){
 }
 }document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>{const target=b.dataset.tab;if(target==='walk'&&interiorHomeId){interiorHomeId='';homeListOpen=false;interiorZoom=1;interiorPanX=0;interiorPanY=0;showTab('walk',true);drawWorld();return}showTab(target)});
 document.getElementById('housePeekReturn').onclick=()=>{endPeek();showTab('homes',true);drawWorld()};document.getElementById('mapToggle').onclick=()=>{if(interiorHomeId){interiorHomeId='';homeListOpen=false;interiorZoom=1;interiorPanX=0;interiorPanY=0;showTab('walk',true);drawWorld()}else showTab('map')};
+// A saved visit may already have stopped behind a shop in earlier builds.
+for(const p of chars){
+ if(p.action!=='social')continue;
+ const other=residentById(p.socialPartnerId);
+ if(!other||other.socialPartnerId!==p.id||reservedPair(p,other))continue;
+ p.socialReplans=other.socialReplans=0;
+ if(!tryReplanSocialVisit(p))cancelSocialVisit(p)
+}
 showTab('walk',true);if(awaitingChoice)moveDialog(true);
 c.addEventListener('click',()=>{if(panel.classList.contains('show')&&tab!=='home')showTab(interiorHomeId?'home':'walk',true)});
 try{
