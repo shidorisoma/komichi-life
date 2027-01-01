@@ -87,7 +87,7 @@
 <div class="hint" id="hint">住人をタップすると様子が見られます</div>
 <div class="panel" id="panel"><h3 id="panelTitle">街の地図</h3><div id="panelBody"></div></div><button id="housePeekReturn" type="button">家の一覧に戻る</button>
 <div class="status" id="residentStatus"></div><nav class="nav"><button class="active" data-tab="walk"><span class="ico">⌁</span>さんぽ</button><button data-tab="residents"><span class="ico">♙</span>住人</button><button data-tab="relations"><span class="ico">♡</span>関係</button><button data-tab="homes"><span class="ico">⌂</span>家</button><button data-tab="memories"><span class="ico">▤</span>ログ</button></nav></div>
-<script src="./assets/v3/town.js"></script><script src="./assets/v3/walk.js?v=307"></script><script src="./assets/sprites-data.js"></script><script src="./assets/room-images.js"></script><script>
+<script src="./assets/v3/town.js"></script><script src="./assets/v3/walk.js?v=308"></script><script src="./assets/sprites-data.js"></script><script src="./assets/room-images.js"></script><script>
 (()=>{
 const iso=makeTown(town,catalog),K=1.5;
 function xy(u,v){return {x:950+K*(14+u-v),y:1350+K*((u+v)/2-396)}}
@@ -105,6 +105,14 @@ const nodeXY=i=>xy(...iso.point(i)),spot=i=>nodeXY(iso.places[i].i);
 const HOME_SPOT=[0,1,2,3,4,22,23,24,25,26,27];
 function isoRoute(x,y,X,Y){
  let start=snap(x,y),end=snap(X,Y);
+ const [u,v]=uv(x,y);
+ if(iso.pass(u,v)&&!iso.clear(u,v,...iso.point(start))){
+  let best=Infinity;
+  for(const i of walkable){
+   const [a,b]=iso.point(i),d=(a-u)**2+(b-v)**2;
+   if(d<=64&&d<best&&iso.clear(u,v,a,b)){start=i;best=d}
+  }
+ }
  return [{x,y},nodeXY(start),...lanePath(start,end)]
 }
 const layers=iso.objects.filter(o=>!o.id.startsWith('bridge')),crossings=iso.objects.filter(o=>o.id.startsWith('bridge')),art=new Map(),floor=document.createElement('canvas');floor.width=town.width;floor.height=town.height;
@@ -113,37 +121,7 @@ let prepared=false;
 // Undeveloped land around the town: grass pattern + scattered trees, drawn only.
 // The town rectangle is u 0..1664, v 0..1280 (52x40 tiles); the pond that
 // used to sit in the undeveloped east is now inside it, ringed by roads.
-const POND={u:1080,v:640,ru:200,rv:260};
-// Stream feeding the pond from the town river (vertical reach at u=512).
-// Drawn only: it crosses the east road at u=736 under a small plank bridge,
-// and never touches walkability, spots or routes.
-const STREAM={fromU:512,toU:920,v:656,half:8,bridgeU:736};
-function streamV(u){return STREAM.v}
-// The stream is a straight channel in the shore-a tile row at (512,640)
-// with the same water width as the river itself: measured from the
-// shore tiles, water is 16 wide (u 520..536 in shore-a, v offset 8..24
-// in shore-5) with 8-wide sand banks, so the stream water is
-// v 648..664 and its sand banks v 640..648 / 664..672. The confluence
-// is then a true T-junction tile: neither bank line steps or protrudes
-// where the arm leaves the river.
-function streamHalf(u){return STREAM.half}
-function streamDist(u,v){
- const dx=Math.max(STREAM.fromU-u,u-STREAM.toU),dy=Math.abs(v-STREAM.v)-STREAM.half;
- return Math.hypot(Math.max(dx,0),Math.max(dy,0))+Math.min(Math.max(dx,dy),0);
-}
-function pondDist(u,v){return Math.hypot((u-POND.u)/POND.ru,(v-POND.v)/POND.rv)}
-// Signed distance to the union of river + stream + pond water (negative
-// inside). The river water strip measured from the shore-a tiles is
-// u 520..536; the stream is the tile-row rectangle above, so the union
-// is a clean T at the confluence with square, grid-aligned corners.
-function waterDist(u,v){
- const dRiver=Math.max(520-u,u-536);
- const dStream=streamDist(u,v);
- const t=Math.atan2((v-POND.v)/POND.rv,(u-POND.u)/POND.ru);
- const wob=1+.05*Math.sin(3*t+1.3)+.04*Math.sin(5*t+.5);
- const dPond=(pondDist(u,v)/wob-1)*100;
- return Math.min(dRiver,dStream,dPond);
-}
+const {POND,STREAM,streamV,streamHalf,streamDist,pondDist,waterDist,vegClearOfWater}=iso.terrain;
 // Bank bands (sand, grass edge) are measured from the stream and pond
 // only, never from the river: the shore tiles already draw the river
 // banks, and including the river in the distance made the bands widen
@@ -169,20 +147,6 @@ function confluencePaint(u,v){
  return 'none';
 }
 function hash2(a,b){let h=Math.imul(a^0x9e3779b9,0x85ebca6b)^Math.imul(b^0xc2b2ae35,0x27d4eb2f);h^=h>>>13;return(h>>>0)/4294967296}
-// Vegetation whose canopy would hang over the stream, the pond shore or
-// either bridge is not drawn. Canopy centres sit above the anchor point,
-// so the test runs in screen space against sampled water/bridge points.
-const VEG_IDS=/^(tree-|shrub|flowers-|lavender|sunflower)/;
-function vegClearOfWater(o){
- if(!VEG_IDS.test(o.id))return true;
- const tree=o.id.startsWith('tree-');
- const sx=town.origin.x+o.x-o.y,sy=town.origin.y+(o.x+o.y)/2-(tree?70:18),r=tree?110:34;
- const near=(u,v,dy=0,rad=r)=>Math.hypot(sx-(town.origin.x+u-v),sy-(town.origin.y+(u+v)/2+dy))<=rad;
- for(let u=512;u<=930;u+=8)if(near(u,streamV(u)))return false;
- for(let i=0;i<24;i++){const t=i/24*Math.PI*2;if(near(POND.u+Math.cos(t)*POND.ru,POND.v+Math.sin(t)*POND.rv))return false}
- if(near(528,688,-20)||near(STREAM.bridgeU,streamV(STREAM.bridgeU),-20)||near(710,573,-10))return false;
- return true;
-}
 function backdropScatter(u0,v0,u1,v1){
  const out=[],cell=128;
  for(let cu=Math.floor(u0/cell);cu<=Math.floor(u1/cell);cu++)for(let cv=Math.floor(v0/cell);cv<=Math.floor(v1/cell);cv++){
@@ -280,16 +244,13 @@ function isoDraw(){
  ctx.save();local();ctx.imageSmoothingEnabled=false;ctx.drawImage(floor,0,0);if(pondCanvas)ctx.drawImage(pondCanvas,pondBox.x,pondBox.y);for(let o of crossings)paint(ctx,o);ctx.restore();
  const corners=[[cxw-vw,cyw-vh],[cxw+vw,cyw-vh],[cxw-vw,cyw+vh],[cxw+vw,cyw+vh]].map(([x,y])=>uv(x,y));
  const scatter=backdropScatter(Math.min(...corners.map(c=>c[0]))-160,Math.min(...corners.map(c=>c[1]))-160,Math.max(...corners.map(c=>c[0]))+160,Math.max(...corners.map(c=>c[1]))+160).filter(o=>{const p=xy(o.x,o.y);return Math.abs(p.x-cxw)<vw+90&&Math.abs(p.y-cyw)<vh+90});
- let stack=[...layers.filter(vegClearOfWater),...scatter,{id:'bridge-stone-y',x:STREAM.bridgeU,y:streamV(STREAM.bridgeU),layer:5}].map(o=>({z:o.x+o.y,draw(){ctx.save();local();paint(ctx,o);ctx.restore()}})),labels=[];
+ let stack=[...layers.filter(vegClearOfWater),...scatter].map(o=>({z:o.x+o.y,draw(){ctx.save();local();paint(ctx,o);ctx.restore()}})),labels=[];
  chars.forEach((p,i)=>{
  if(!isOutdoorResident(p)||insideQueue.has(p))return;
- let staying=p.phaseState==='staying',seat=staying&&p.action==='bench'&&p.benchSeat?iso.places[8+2*p.benchSeat.bench+p.benchSeat.slot]:staying&&['cafe','date'].includes(p.action)?iso.places[14+p.cafeSeat]:null;
+ let staying=p.phaseState==='staying',seat=staying&&p.action==='bench'&&p.benchSeat?iso.places[iso.benchSpots[p.benchSeat.bench]+p.benchSeat.slot]:staying&&['cafe','date'].includes(p.action)?iso.places[14+p.cafeSeat]:null;
  let [u,v]=uv(p.x,p.y),q={...p};
  if(seat?.seat){Object.assign(q,xy(...seat.seat));q.y+=p.action==='bench'?-12:0}
- else if(Math.abs(u-272)<9&&Math.abs(v-496)<32)q.y-=15*(1-((v-496)/32)**2);
- else if(Math.abs(v-688)<9&&Math.abs(u-528)<32)q.y-=7;
-  else if(Math.abs(v-976)<9&&Math.abs(u-528)<32)q.y-=7;
-  else if(Math.abs(v-1200)<9&&Math.abs(u-528)<32)q.y-=7;
+ else q.y-=iso.deckHeight(u,v);
  if(staying&&p.action==='walk'&&[5,7].some(j=>Math.hypot(p.x-spot(j).x,p.y-spot(j).y)<2))return;
  renderedResidents.set(i,q);labels.push(q);stack.push({z:seat?.owner?seat.owner.x+seat.owner.y+85:u+v,draw(){drawChar(q,i,false);p.spriteDir=q.spriteDir}})
  });
@@ -993,46 +954,15 @@ function homeExteriorGeometry(home){
  const value={w,h,left:-w/2,right:w/2,front,back:-h*.34,roofY:-h*.72,footprint};
  homeGeometryCache.set(home,{key:cacheKey,value});return value;
 }
-function pointInHouseFootprint(home,x,y){return pointInPolygon(x,y,homeExteriorGeometry(home).footprint)}
+function pointInHouseFootprint(home,x,y){
+ const hit=iso.solidAt(...uv(x,y));
+ return !!hit&&hit===houseObjects[PLOT_NUMBER[home.mapPlotId]-1];
+}
 function pointSegmentDistance(x,y,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/Math.max(1,dx*dx+dy*dy)));return Math.hypot(x-a.x-dx*t,y-a.y-dy*t)}
-function homeBlocksMovement(home,x,y,p){
- if(!home||!pointInHouseFootprint(home,x,y))return false;
- const departure=departureHomeFor(p);
- if(departure&&p.phaseState==='moving'&&departure.mapPlotId===home.mapPlotId){
-  const exit=homeApproachPoints(departure);
-  if(exit.some((q,i)=>i>0&&pointSegmentDistance(x,y,exit[i-1],q)<48))return false;
- }
- const own=p&&householdForResident(p).homeId===home.id;
- if(!own)return true;
- const approach=homeApproachPoints(home),door=approach[0];
- const corridor=approach.some((q,i)=>i>0&&pointSegmentDistance(x,y,approach[i-1],q)<48);
- const exiting=p.phaseState==='moving'&&!['home','sleep'].includes(p.action)&&Math.hypot(p.x-door.x,p.y-door.y)<180;
- return !(corridor&&(['home','sleep'].includes(p.action)||exiting));
-}
-function isBlockedByHome(x,y,p){
- return townDisplayHomes().some(home=>homeBlocksMovement(home,x,y,p));
-}
-// Shared placement and collision geometry for fixed public buildings.
-const WORLD_BUILDINGS={
- cafe:{id:'cafe',...artPoint(176,597),footprint:artPolygon([[78,535],[229,535],[229,577],[78,577]]),door:{x:artPoint(176,597).x,halfWidth:24,minY:artPoint(176,577).y,maxY:artPoint(176,601).y},targetAction:'cafe'},
- shop:{id:'shop',...artPoint(122,758),footprint:artPolygon([[32,695],[178,695],[178,782],[32,782]]),door:{x:artPoint(122,758).x,halfWidth:24,minY:artPoint(122,742).y,maxY:artPoint(122,760).y},targetAction:'shoppingTrip'},
- bookshop:{id:'bookshop',...artPoint(806,458),footprint:artPolygon([[682,390],[838,390],[838,450],[682,450]]),door:{x:artPoint(806,458).x,halfWidth:22,minY:artPoint(806,442).y,maxY:artPoint(806,460).y},targetAction:'walk'}
-}; 
-for(let id of ['shop','cafe','bookshop']){let p=spot(locs[id]);Object.assign(WORLD_BUILDINGS[id],p,{door:{x:p.x,minY:p.y,maxY:p.y,halfWidth:12}})}
-
-function facilityBlocksMovement(x,y,p){
- // 建物の接地面・入口・行動目標は共通の建物データから判定する。
- for(const building of Object.values(WORLD_BUILDINGS)){
-  const door=building.door;
-  const inDoor=Math.abs(x-door.x)<door.halfWidth&&y>=door.minY&&y<=door.maxY;
-  const atTarget=building.targetAction==='cafe'
-   ?((p.action==='cafe'||p.action==='date')&&Math.hypot(x-p.tx,y-p.ty)<28)||(p.cafeSeatAt&&Number.isFinite(p.cafeSeat)&&CAFE_SEATS[p.cafeSeat]&&Math.hypot(x-CAFE_SEATS[p.cafeSeat].x,y-CAFE_SEATS[p.cafeSeat].y)<70)
-   :p.shoppingTrip&&Math.hypot(x-p.tx,y-p.ty)<28;
-  if(pointInPolygon(x,y,building.footprint)&&!inDoor&&!atTarget)return true;
- }
- return false;
-}
-// 川の岸線を描画と同じベジェ曲線からサンプリングし、水面への侵入を防ぐ。
+const WORLD_BUILDINGS=Object.fromEntries(['shop','cafe','bookshop'].map(id=>{
+ const p=spot(locs[id]);
+ return [id,{id,...p,door:{x:p.x,minY:p.y,maxY:p.y,halfWidth:12}}];
+}));
 const TOWN_RIVER_CURVES=[];
 function riverEdgeX(y){
  if(y<PAINTED_SHORE[0].y||y>PAINTED_SHORE.at(-1).y)return Infinity;
@@ -1061,18 +991,11 @@ function pointInPolygon(x,y,polygon){
  const roadRendering={edge:'#bba084',surface:'#f7dec0',mainEdgeWidth:104,mainSurfaceWidth:94,branchEdgeWidth:50,branchSurfaceWidth:40,gardenEdgeWidth:32,gardenSurfaceWidth:25};
  const bridge={base:[],deck:[[547,888],[611,850],[721,847],[797,880],[787,920],[703,916],[613,916],[560,937]].map(q=>Object.values(artPoint(...q))),rails:[],approaches:[]};
  const WORLD_ROAD_NETWORK={routes:roadRoutes,rendering:roadRendering,bridge};
-const BRIDGE_DECK_POLY=WORLD_ROAD_NETWORK.bridge.deck.map(([x,y])=>({x,y}));
-function riverBlocksMovement(x,y){
- if(pointInPolygon(x,y,BRIDGE_DECK_POLY))return false;
- return pointInPolygon(x,y,PAINTED_WATER);
-}
-// Shared placement data for street furniture. Rendering and collision use these same objects.
 const CAFE_SEATS=[14,15].map(j=>({...spot(j),face:iso.places[j].face}));
-const TOWN_EXIT_WAYPOINTS=[704,720,736,752].map(x=>xy(x,384)),CAFE_GATEWAY=xy(416,400);
+const TOWN_EXIT_WAYPOINTS=[704,720,736,752].map(x=>xy(x,380)),CAFE_GATEWAY=xy(416,400);
 
 
-const WORLD_STREET_FURNITURE={benches:[{id:'wisteria-bench',...artPoint(451,650)},{id:'garden-bench',...artPoint(610,365)},{id:'riverside-bench',...artPoint(443,822)},{id:'south-bench',...artPoint(151,1090)},{id:'south-bench-east',...artPoint(448,1090)},{id:'lake-east-bench',...artPoint(890,1030)}],lamps:[[297,575],[272,909],[385,859],[514,466],[818,194],[1049,541],[797,819],[177,1140],[420,1140]].map(([x,y],i)=>({id:'lamp-'+i,...artPoint(x,y)})),sign:{id:'town-sign',polygon:[]}}; 
-WORLD_STREET_FURNITURE.benches=[8,10,12].map(j=>({...spot(j),id:'bench'+j}));WORLD_STREET_FURNITURE.lamps=[];
+const WORLD_STREET_FURNITURE={benches:iso.benchSpots.map(j=>({...spot(j),id:'bench'+j})),lamps:[]};
 
 // Transparent objects are sorted by their ground contact, not by a rectangle copied from the map.
 const TOWN_SCENERY=[
@@ -1088,22 +1011,6 @@ const sceneryImages={};
 
 function drawScenery(o){const im=sceneryImages[o.asset];if(!im.complete||!im.naturalWidth)return;const a=artPoint(o.x-o.w/2,o.y-o.h*o.foot);ctx.drawImage(im,a.x,a.y,o.w*PAINTED_TOWN.scale,o.h*PAINTED_TOWN.scale)}
 
-function streetFurnitureBlocksMovement(x,y,p){
- // 街に描画しているベンチをすべて障害物として扱う。
- // カフェ前のテラス3台も含め、表示と当たり判定の数を一致させる。
- for(const bench of WORLD_STREET_FURNITURE.benches){
-  const atSeat=p.action==='bench'&&Math.hypot(x-p.tx,y-p.ty)<84;
-  // 立ち上がった直後だけ、座っていたベンチから安全に歩き出せるようにする。
-   const leavingSeat=p.benchExit?.id===bench.id&&Math.hypot(p.x-p.benchExit.x,p.y-p.benchExit.y)<170&&Math.hypot(x-p.benchExit.x,y-p.benchExit.y)<190;
-   if(!atSeat&&!leavingSeat&&x>=bench.x-58&&x<=bench.x+58&&y>=bench.y-20&&y<=bench.y+16)return true;
- }
- // 街灯の上部は歩行を塞がず、足元の支柱だけを障害物にする。
- if(WORLD_STREET_FURNITURE.lamps.some(l=>x>=l.x-7&&x<=l.x+7&&y>=l.y-12&&y<=l.y+6))return true;
- // 案内板の支柱と板面は歩行者が通り抜けないようにする。
- // No freestanding sign in the new scenic layout.
- return false;
-}
-// Restore a saved walker whose seat-departure permission was lost.
 function restoreBenchExitClearance(p){
  if(!p||p.action==='bench'||p.phaseState!=='moving'||!Number.isFinite(p.x)||!Number.isFinite(p.y))return false;
  const bench=WORLD_STREET_FURNITURE.benches.filter(b=>b.group!=='cafe')
@@ -1112,35 +1019,9 @@ function restoreBenchExitClearance(p){
  if(p.benchExit?.id===bench.id&&Math.hypot(p.x-p.benchExit.x,p.y-p.benchExit.y)<100)return false;
  p.benchExit={id:bench.id,x:p.x,y:p.y};return true;
 }
-function isBlockedAtPoint(x,y,p){
- // 街の外周を越えないようにし、住人の胴体にも余白を確保する。
- if(x<-40||x>1954||y<95||y>2619)return true;
- // The south exit steps leave the painted land polygon; residents on a
- // work exit/enter trip may use that corridor (and only that corridor).
- if(p&&(p.action==='workExit'||p.action==='workEnter')&&TOWN_EXIT_WAYPOINTS.some((a,i)=>i&&pointSegmentDistance(x,y,TOWN_EXIT_WAYPOINTS[i-1],a)<30))return false;
- const reserve=Object.values(homes||{}).some(h=>h.mapPlotId==='center-west-home');
- const onPier=pointInPolygon(x,y,BRIDGE_DECK_POLY);
- if(!pointInPolygon(x,y,PAINTED_LAND)&&!onPier&&!(reserve&&x>240&&x<710&&y>120&&y<560))return true;
- return isBlockedByHome(x,y,p)||facilityBlocksMovement(x,y,p)||natureBlocksMovement(x,y,p)||riverBlocksMovement(x,y)||streetFurnitureBlocksMovement(x,y,p);
-}
-// 住人の胴体を中心とした複数点で当たり判定し、斜め・上下方向のすり抜けも防ぐ。
-function isBlockedByStructure(x,y){return !iso.pass(...uv(x,y))}
-
-
-
-
-
-
-
-
-function movementSegmentClear(x1,y1,x2,y2,p){
- const distance=Math.hypot(x2-x1,y2-y1),steps=Math.max(2,Math.ceil(distance/(replaying?24:8)));
- for(let i=1;i<=steps;i++){
-  const t=i/steps;
-  if(isBlockedByStructure(x1+(x2-x1)*t,y1+(y2-y1)*t,p))return false;
- }
- return true;
-}
+function isBlockedAtPoint(x,y){return !iso.pass(...uv(x,y))}
+function isBlockedByStructure(x,y){return isBlockedAtPoint(x,y)}
+function movementSegmentClear(x,y,X,Y){return iso.clear(...uv(x,y),...uv(X,Y))}
 function findMovementDetour(p,point){
  const currentDistance=Math.hypot(point.x-p.x,point.y-p.y);
  const radii=[32,48,64,84,108,136,168,204];
@@ -1163,14 +1044,6 @@ function findMovementDetour(p,point){
  }
  return best;
 }
-// Static nature layout is the single source for tree placement and trunk collision.
-const WORLD_NATURE_OBJECTS={trees:[[295,1120],[870,1180]].map(([x,y],i)=>({id:'object-tree-'+i,...artPoint(x,y)})),flowerbeds:[{id:'plaza-tree-bed',soil:nativeEllipse(295,1120,53,27).map(q=>Object.values(artPoint(...q))),top:nativeEllipse(295,1120,53,27).map(q=>Object.values(artPoint(...q)))}]};
-function natureBlocksMovement(x,y,p){
- if(WORLD_NATURE_OBJECTS.trees.some(t=>Math.abs(x-t.x)<14&&Math.abs(y-t.y)<14))return true;
- if([[406,659],[496,659]].some(q=>{const a=artPoint(...q);return Math.hypot(x-a.x,y-a.y)<9}))return true;
- return WORLD_NATURE_OBJECTS.flowerbeds.some(b=>pointInPolygon(x,y,b.topPoly||(b.topPoly=b.top.map(([x,y])=>({x,y})))));
-}
-
 const RELATION_TYPE_OPTIONS=[
  {key:'',label:()=>'標準（タイプなし）'},
  {key:'sweet-sweet',label:()=>'お互い甘い（いちゃいちゃ）'},
@@ -2841,7 +2714,7 @@ function drawHomeInterior(homeId,canvasEl){
 // 画像データは assets/sprites-data.js（window.__SPRITE_DATA__）から遅延読み込みし、
 // データがない住人・読み込めないコマは従来の図形描画にフォールバックする。
 const SPRITE_SETS={};
-const BENCH_SIT_FACING=['left','right','right'];
+const BENCH_SIT_FACING=iso.benchSpots.map(j=>iso.places[j].face);
 function spriteSetFor(kind){
  if(Object.prototype.hasOwnProperty.call(SPRITE_SETS,kind))return SPRITE_SETS[kind];
  const frames=(typeof window!=='undefined'&&window.__SPRITE_DATA__&&window.__SPRITE_DATA__[kind])||null;
@@ -3503,6 +3376,10 @@ if(previousTownRevision!==TOWN_LAYOUT_REVISION){zoom=2.6;panX=-591;panY=-591}
 chars.forEach((p,i)=>{
  if(['home','sleep'].includes(p.action)&&p.phaseState==='staying'){let h=homeEntrance(homes[householdForResident(p).homeId]);Object.assign(p,h,{tx:h.x,ty:h.y});return}
  if(p.action==='workOutside'){Object.assign(p,TOWN_EXIT_WAYPOINTS[3]);return}
+ if(isOutdoorResident(p)&&isBlockedByStructure(p.x,p.y)){
+  const safe=nodeXY(snap(p.x,p.y));Object.assign(p,safe);
+  if(p.phaseState!=='moving'){p.tx=safe.x;p.ty=safe.y}
+ }
  if(previousTownRevision!==TOWN_LAYOUT_REVISION||p.needsPositionRepair){
  if(migrateShift(p,i))return;
  let h=xy(272+32*(i%10),384);Object.assign(p,h,{tx:h.x,ty:h.y,phaseState:'idle',action:'idle',stay:0,benchSeat:null,cafeSeat:null,socialPartnerId:null,routePoints:[],routeIndex:0,activity:'街で過ごしている',nextActionRetrySeconds:0});delete p.needsPositionRepair
@@ -3777,7 +3654,7 @@ function startWorkEnter(p,i){
  const gate=TOWN_EXIT_WAYPOINTS[0];
  p.action='workEnter';p.phaseState='moving';p.passing=null;p.trafficWait=0;p.socialWaitSeconds=0;p.socialPartnerId=null;p.homeHobby=null;p.benchSeat=null;
  p.tx=gate.x;p.ty=gate.y;
- p.routePoints=[{x:p.x,y:p.y},TOWN_EXIT_WAYPOINTS[2],TOWN_EXIT_WAYPOINTS[1],{x:gate.x,y:gate.y}];
+ p.routePoints=isoRoute(p.x,p.y,gate.x,gate.y);
  p.routeIndex=1;p.stuckTime=0;p.routeRetries=0;
  p.activity='仕事から帰ってきた';p.stayText='仕事から帰ってきた';p.pose='stand';p.stay=0;
  renderResidentStatus();
@@ -3809,7 +3686,7 @@ function startWork(p,i,plan){
    // the gate cannot be routed to at all.
    const gate=TOWN_EXIT_WAYPOINTS[0],exit=TOWN_EXIT_WAYPOINTS[TOWN_EXIT_WAYPOINTS.length-1];
    if(setAction(p,i,'workExit',gate.x,gate.y,travel,'街の外で'+stay,'stand',plan.duration)){
-    p.routePoints=[...p.routePoints,...TOWN_EXIT_WAYPOINTS.slice(1)];
+    p.routePoints.push(...isoRoute(p.tx,p.ty,exit.x,exit.y).slice(1));
     p.tx=exit.x;p.ty=exit.y;
    }else{
     p.action='workOutside';
@@ -4023,9 +3900,9 @@ function walkSceneFor(p,spot){
  if(curiosity<=30)return {stay:place+'の落ち着いた景色をのんびり眺めている',diary:place+'で静かな時間を過ごした'};
  return {stay:place+'で景色を眺めながらひと休みしている',diary:place+'まで散歩して景色を楽しんだ'};
 }
-// Bench destinations are derived from the two visible public benches, not stale map markers.
+// Bench destinations are derived from all visible public benches, not stale map markers.
 function availableBenchSeats(i){
- const seats=Array.from({length:6},(_,i)=>({...spot(8+i),bench:Math.floor(i/2),slot:i%2}));
+ const seats=iso.benchSpots.flatMap((j,bench)=>[0,1].map(slot=>({...spot(j+slot),bench,slot})));
 
 
 
@@ -4252,7 +4129,7 @@ function socialDestinationReachable(p,point){
 function nearPaintedRoad(x,y,radius=20){
  return paintedRoadSegments.some(([a,b])=>pointSegmentDistance(x,y,a,b)<=radius);
 }
-function mainRoadMeetingBlocked(x,y){let [u,v]=uv(x,y);return v>=348&&v<=420}
+function mainRoadMeetingBlocked(x,y){const [u,v]=uv(x,y);return !!iso.deckAt(u,v)||v>=348&&v<=420||[176,336,976,1200].some(a=>Math.abs(v-a)<=14)}
 
 
 
@@ -4726,24 +4603,26 @@ function stepResidentReplay(p,i,dt){
     p.tx=p.x;p.ty=p.y;arrive(p,i);return;
    }
   }
+  // Route repairs and offline simulation use the same swept foot test.
+  // Never fall back to a straight jump to the destination.
   let budget=dt*58.8;
-  const route=Array.isArray(p.routePoints)&&p.routePoints.length?p.routePoints:null;
-  if(!route){
-   const d=Math.hypot(p.tx-p.x,p.ty-p.y);
-   if(d<=Math.max(2,budget)){p.x=p.tx;p.y=p.ty;arrive(p,i)}
-   else{p.x+=(p.tx-p.x)/d*budget;p.y+=(p.ty-p.y)/d*budget}
-   return;
-  }
   while(budget>0){
-   const idx=Math.min(p.routeIndex||1,route.length-1);
-   const point=route[idx];
-   const d=Math.hypot(point.x-p.x,point.y-p.y);
-   if(d<=budget){
-    p.x=point.x;p.y=point.y;budget-=d;
-    if(idx>=route.length-1){p.x=p.tx;p.y=p.ty;arrive(p,i);return}
-    p.routeIndex=idx+1;
-   }else{
-    p.x+=(point.x-p.x)/d*budget;p.y+=(point.y-p.y)/d*budget;budget=0;
+   const route=p.routePoints,index=p.routeIndex||1;
+   const point=route?.[index];
+   const d=point?Math.hypot(point.x-p.x,point.y-p.y):Infinity;
+   const s=Math.min(1,budget/(d||1));
+   const x=point?p.x+(point.x-p.x)*s:p.x,y=point?p.y+(point.y-p.y)*s:p.y;
+   if(!point||!Number.isFinite(d)||!movementSegmentClear(p.x,p.y,x,y)){
+    if(isBlockedByStructure(p.x,p.y))Object.assign(p,nodeXY(snap(p.x,p.y)));
+    const t=nodeXY(snap(p.tx,p.ty));
+    p.tx=t.x;p.ty=t.y;p.routePoints=isoRoute(p.x,p.y,t.x,t.y);p.routeIndex=1;
+    return;
+   }
+   if(d>budget){p.x=x;p.y=y;return}
+   p.x=point.x;p.y=point.y;budget-=d;p.routeIndex=index+1;
+   if(index===route.length-1){
+    if(Math.hypot(p.x-p.tx,p.y-p.ty)>.01){p.routePoints=[];return}
+    arrive(p,i);return
    }
   }
   return;
@@ -4766,21 +4645,21 @@ function stepResidentReplay(p,i,dt){
 }
 // Extra waypoints are in ground coordinates. Never cut a corner across a bank.
 function lanePath(start,end){
- const out=[],raw=iso.path(start,end);
+ const out=[];
  let [a,b]=iso.point(start);
- for(const [u,v] of raw){
-  let len=Math.abs(u-a)+Math.abs(v-b),dx=Math.sign(u-a),dy=Math.sign(v-b);
-  if(len>=28){
-   const offset=dy&&Math.abs(a-272)<=7&&Math.min(b,v)<512&&Math.max(b,v)>=480?
-    6+dy*(a-272):dx&&Math.abs(b-688)<=7&&Math.min(a,u)<544&&Math.max(a,u)>=512?
-    6-dx*(b-688):6;
-   for(let w=offset;w>0;w-=2){
-    let ok=true;
-    for(let j=0;j<=len&&ok;j++){
-     let d=w*Math.min(1,j/10,(len-j)/10);
-     ok=iso.pass(a+dx*j-dy*d,b+dy*j+dx*d);
+ for(const [u,v] of iso.path(start,end)){
+  const len=Math.abs(u-a)+Math.abs(v-b),dx=Math.sign(u-a),dy=Math.sign(v-b);
+  if(len>=24){
+   // Opposing traffic uses opposite sides of the same centreline even
+   // when the shortest paths run on different grid rows.
+   const mid=dx?b:a,centre=32*Math.floor(mid/32)+16;
+   const shift=Math.abs(mid-centre)<=14?(centre-mid)*(dx-dy):0;
+   for(const w of [shift+6,shift+4,6,4,2]){
+    if(!w||Math.abs(w)>16)continue;
+    const x=a+10*dx-dy*w,y=b+10*dy+dx*w,X=u-10*dx-dy*w,Y=v-10*dy+dx*w;
+    if(iso.clear(a,b,x,y)&&iso.clear(x,y,X,Y)&&iso.clear(X,Y,u,v)){
+     out.push(xy(x,y),xy(X,Y));break
     }
-    if(ok){out.push(xy(a+10*dx-dy*w,b+10*dy+dx*w),xy(u-10*dx-dy*w,v-10*dy+dx*w));break}
    }
   }
   out.push(xy(u,v));a=u;b=v;
@@ -4822,7 +4701,12 @@ function trafficStep(dt){
     if(Math.abs(x*rear.y-y*rear.x)<13)rear.rate=Math.min(rear.rate,Math.max(.08,(Math.abs(gap)-14)/17));
     continue
    }
-   if(dot<-.84)continue;
+   if(dot<-.84){
+    // Passing lanes separate opposing walkers. Yield briefly on a
+    // shared approach, but never stop both participants in a narrow lane.
+    if(d<33&&x*m.x+y*m.y>0&&Math.abs(x*m.y-y*m.x)<10)q.rate=Math.min(q.rate,.45);
+    continue
+   }
    // Distances along each heading to the intersection of the two rays.
    const cross=m.x*q.y-m.y*q.x;
    const a=(x*q.y-y*q.x)/cross,b=(x*m.y-y*m.x)/cross;

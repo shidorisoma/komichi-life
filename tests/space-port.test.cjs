@@ -9,7 +9,7 @@ const storage={};const b={console:{...console,warn:noop},Math,Date,Set,Map,WeakM
 function loadModel(){
  for(const key of Object.keys(storage))delete storage[key];
  vm.createContext(b);
- const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,POND,pondDist,backdropScatter,STREAM,streamV,streamHalf,streamDist,waterDist,bankDist,confluencePaint,vegClearOfWater,layers,crossings,residentialPlots,PAINTED_WALK_SPOTS,PAINTED_FLOWER_SPOTS,town,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
+ const exported='globalThis.qa={uv,xy,isoRoute,availableBenchSeats,chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,POND,pondDist,backdropScatter,STREAM,streamV,streamHalf,streamDist,waterDist,bankDist,confluencePaint,vegClearOfWater,layers,crossings,residentialPlots,PAINTED_WALK_SPOTS,PAINTED_FLOWER_SPOTS,town,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);b.qa.paintedTownArt.complete=true;b.qa.paintedTownArt.naturalWidth=1122;b.qa.paintedTownArt.naturalHeight=1402;return b.qa;
 }
 const assert=require('assert').strict;let failures=0;
@@ -372,7 +372,7 @@ test('pond district is inside the expanded town and backdrop stays outside',()=>
  assert(q.streamV(q.STREAM.bridgeU)===656,'bridge sits where the tile-row stream crosses the east road');
  assert(html.includes('imageSmoothingEnabled=false')&&html.includes('createImageData'),'pond is baked pixel by pixel at shore-tile dot density');
  assert(html.includes('0x4c,0x9c,0xba')&&html.includes('0xe5,0xcd,0xb6'),'pond palette is sampled from the shore tiles');
- assert(html.includes('function waterDist'),'water is the union of river, stream and pond');
+ assert(typeof q.waterDist==='function','water is the union of river, stream and pond');
  // Confluence stays inside its banks: grass west of the river, the
  // grass corners beside the stream mouth and the road south of the
  // stream are not water, while river, stream and pond centres are.
@@ -460,7 +460,7 @@ test('shuffled front paths, street widths and connected walk grid',()=>{
  const field=m.field(m.places[0].i);
  for(let i=0;i<m.grid.length;i++)if(m.grid[i]&&field[i]<0)assert.fail('isolated '+m.point(i));
  for(const p of m.places)assert(field[p.i]>=0,p.name);
- const stops=m.places.slice(37);
+ const stops=m.places.filter(p=>p.landmark);
  assert.deepEqual(Array.from(stops,p=>p.landmark),['bakery','flower-shop','restaurant','bar','apartments','library']);
  for(const p of stops){
   const o=m.objects.find(o=>o.id===p.landmark);
@@ -501,5 +501,37 @@ test('shuffled lots preserve house identity, service doors and clear approaches'
  assert(homes.some(o=>o.x>850));
  assert(m.objects.some(o=>o.id==='bar'&&o.y>1000));
 });
+test('pond seats reserve individually and movement repairs broken plans',()=>{
+ const q=loadModel(),m=q.iso,[a,b]=q.chars;
+ const j=m.benchSpots[3],pos=i=>q.xy(...m.point(m.places[i].i));
+ Object.assign(a,pos(j),{action:'bench',phaseState:'staying',benchSeat:{bench:3,slot:0},stay:1000});
+ const free=q.availableBenchSeats(1);
+ assert(!free.some(v=>v.bench===3&&v.slot===0));
+ assert(free.some(v=>v.bench===3&&v.slot===1));
+ const goal=pos(29);
+ Object.assign(b,pos(31),{action:'walk',phaseState:'moving',tx:goal.x,ty:goal.y,routePoints:[],routeIndex:1,stay:1000});
+ for(let i=0;i<1100&&b.phaseState==='moving';i++){
+  const last=q.uv(b.x,b.y);
+  q.trafficStep(.08);
+  assert(m.pass(...q.uv(b.x,b.y)),'walkable foot position');
+  assert(Math.hypot(b.x-q.xy(...last).x,b.y-q.xy(...last).y)<5,'no arrival jumps');
+ }
+ assert.equal(b.phaseState,'staying');assert(Math.hypot(b.x-goal.x,b.y-goal.y)<.01);
+});
+
+test('two residents can pass on the stream bridge without touching',()=>{
+ const q=loadModel(),m=q.iso,[a,b]=q.chars;
+ for(const [p,y,Y] of [[a,576,724],[b,724,576]]){
+  const from=q.xy(752,y),to=q.xy(752,Y);
+  Object.assign(p,from,{action:'walk',phaseState:'moving',tx:to.x,ty:to.y,routePoints:q.isoRoute(from.x,from.y,to.x,to.y),routeIndex:1,stay:1000});
+ }
+ for(let i=0;i<140;i++){
+  q.trafficStep(.08);
+  const [u,v]=q.uv(a.x,a.y),[x,y]=q.uv(b.x,b.y);
+  assert(m.pass(u,v)&&m.pass(x,y));assert(Math.hypot(x-u,y-v)>=10);
+ }
+ assert.equal(a.phaseState,'staying');assert.equal(b.phaseState,'staying');
+});
+
 if(failures){console.error(failures+' failures');process.exit(1)}
 console.log('all space-port tests passed');
