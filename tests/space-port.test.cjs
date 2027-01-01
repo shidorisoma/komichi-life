@@ -9,7 +9,7 @@ const storage={};const b={console:{...console,warn:noop},Math,Date,Set,Map,WeakM
 function loadModel(){
  for(const key of Object.keys(storage))delete storage[key];
  vm.createContext(b);
- const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,POND,pondDist,backdropScatter,STREAM,streamV,streamHalf,streamDist,waterDist,bankDist,vegClearOfWater,layers,crossings,residentialPlots,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
+ const exported='globalThis.qa={chars,addResident,advanceOneMinute,tickLife,stepResidents,offlineReplayMinutes,buyPersonalItem,maybeUsePurchasedItem,householdPurchasedItems,householdForResident,PERSONAL_PURCHASE_CATALOG,seasonLabel,updateWeather,PLOT_NUMBER,homeNumber,homeDefaultName,homeCardEntries,ensureHomeForPlot,renameHome,residentHomeOptions,renderHomeList,homeEntrance,updateHomeDetails,getHomes:()=>homes,getPanelBody:()=>document.getElementById(\'panelBody\').innerHTML,getHousePeek:()=>houseNumberView,renderHomeSheet,roomImageFor,residentsInsideHome,householdPurchasedItems,setInterior:v=>{interiorHomeId=v},setRoomImages:(id,data)=>{ROOM_IMAGE_DATA[id]=data},setSheetTab:v=>{homeSheetTab=v},showTab,addDiary,getDiary:()=>diary,homeComboKey,trafficStep,gates,setAction,iso,HOME_SPOT,houseBadgePoint,POND,pondDist,backdropScatter,STREAM,streamV,streamHalf,streamDist,waterDist,bankDist,confluencePaint,vegClearOfWater,layers,crossings,residentialPlots,serializeCurrentSave,paintedTownArt,getClock:()=>({hour,minute,day,calendarDay,weatherType}),setClock:(h,m,d)=>{hour=h;minute=m;if(d!==undefined)calendarDay=d},setPaused:v=>{paused=v},setSpeed:v=>{speedMul=v},setReplaying:v=>{replaying=v}};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);b.qa.paintedTownArt.complete=true;b.qa.paintedTownArt.naturalWidth=1122;b.qa.paintedTownArt.naturalHeight=1402;return b.qa;
 }
 const assert=require('assert').strict;let failures=0;
@@ -381,19 +381,35 @@ test('undeveloped backdrop and pond stay outside the walkable town',()=>{
  assert(q.waterDist(600,688)>0,'no water on the road south of the stream');
  assert(q.waterDist(527,656)<0&&q.waterDist(600,q.streamV(600))<0&&q.waterDist(q.POND.u,q.POND.v)<0,'river, stream and pond centres are water');
  assert(!html.includes('createLinearGradient(0,0,0,380)'),'smooth pond gradient is gone');
- // T-junction tile: the stream is one straight tile row (v 640..672,
- // the shore-a row at (512,640)) at full width from the river eastward,
- // so the confluence has square grid-aligned corners and no wedge or
- // round head protrudes past the bank.
- assert(q.STREAM.v-q.STREAM.half===640&&q.STREAM.v+q.STREAM.half===672,'stream occupies exactly one tile row');
+ // T-junction tile: stream water is v 648..664, the same 16 width as
+ // the river (u 520..536 in the shore-a tile), with 8-wide sand banks
+ // v 640..648 / 664..672 inside the shore-a tile row at (512,640), so
+ // neither bank line steps or protrudes at the confluence.
+ assert(q.STREAM.v-q.STREAM.half===648&&q.STREAM.v+q.STREAM.half===664,'stream water matches river width');
  assert(q.streamHalf(512)===q.STREAM.half&&q.streamHalf(600)===q.STREAM.half,'stream arm is full width from the river');
- assert(q.waterDist(540,641)<0&&q.waterDist(540,671)<0,'stream arm fills its tile row east of the bank');
- assert(q.waterDist(540,639)>0&&q.waterDist(540,673)>0&&q.waterDist(560,632)>0&&q.waterDist(560,680)>0,'no wedge or round head past the east bank');
+ assert(q.waterDist(540,649)<0&&q.waterDist(540,663)<0,'stream arm fills its water row east of the bank');
+ assert(q.waterDist(540,647)>0&&q.waterDist(540,665)>0&&q.waterDist(560,640)>0&&q.waterDist(560,672)>0,'no wedge or round head past the east bank');
  // Bank bands are measured from the stream/pond only, so the bank
  // lines run straight along the tile row right up to the river with
  // no bulge at the confluence (the river banks are shore tiles).
  assert(html.includes('function bankDist')&&html.includes('dBank=bankDist(u,v)'),'bank bands exclude the river distance');
  for(const v of[630,634,638,674,678,682])assert(q.bankDist(540,v)===q.bankDist(700,v),'bank line straight at v='+v);
+ // Confluence box is exact rectangles, not distance bands: scan the
+ // whole box and prove no sprite water exists outside the stream row
+ // east of the river, the sand corner squares meet the river east
+ // bank (u 536..544) at right angles, and the grass wedge tips north
+ // and south of the stream are left unpainted.
+ for(let u=496;u<640;u+=.5)for(let v=620;v<692;v+=.5){
+  const cp=q.confluencePaint(u,v);
+  if(cp==='water')assert(v>=648&&v<664&&u>=520,'sprite water only in stream rectangle at '+u+','+v);
+  if(u>=544&&(v<640||v>=672))assert(cp==='none','grass wedge unpainted at '+u+','+v);
+  if(u<520)assert(cp==='none','river west bank untouched at '+u+','+v);
+ }
+ for(const[u,v]of[[540,646],[540,642],[540,666],[540,670],[600,646],[600,666]])
+  assert(q.confluencePaint(u,v)==='sand'||q.confluencePaint(u,v)==='band','sand corner/band at '+u+','+v);
+ assert(q.confluencePaint(540,638)==='sand'&&q.confluencePaint(540,674)==='sand','river east sand restored beside corners');
+ assert(q.confluencePaint(600,656)==='water'&&q.confluencePaint(520,656)==='water','stream rectangle filled');
+ assert(html.includes('function confluencePaint'),'confluence painted as exact rectangles');
  // Bridges are repainted above the pond/stream sprite, so the wooden
  // bridge is not cut off by the water layer.
  assert(html.includes('drawImage(pondCanvas,pondBox.x,pondBox.y);for(let o of crossings)paint(ctx,o)'),'bridges draw above the water sprite');

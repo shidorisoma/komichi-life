@@ -116,13 +116,15 @@ const POND={u:1080,v:640,ru:200,rv:260};
 // Stream feeding the pond from the town river (vertical reach at u=512).
 // Drawn only: it crosses the east road at u=736 under a small plank bridge,
 // and never touches walkability, spots or routes.
-const STREAM={fromU:512,toU:920,v:656,half:16,bridgeU:736};
+const STREAM={fromU:512,toU:920,v:656,half:8,bridgeU:736};
 function streamV(u){return STREAM.v}
-// The stream is a straight tile-row channel (v 640..672, exactly one
-// 32px tile row, the same row as the shore-a tile at (512,640)), so the
-// confluence is a T-junction tile fitted into the grid: the river runs
-// through, the stream arm leaves east at full width, and no wedge or
-// round head protrudes past the bank.
+// The stream is a straight channel in the shore-a tile row at (512,640)
+// with the same water width as the river itself: measured from the
+// shore tiles, water is 16 wide (u 520..536 in shore-a, v offset 8..24
+// in shore-5) with 8-wide sand banks, so the stream water is
+// v 648..664 and its sand banks v 640..648 / 664..672. The confluence
+// is then a true T-junction tile: neither bank line steps or protrudes
+// where the arm leaves the river.
 function streamHalf(u){return STREAM.half}
 function streamDist(u,v){
  const dx=Math.max(STREAM.fromU-u,u-STREAM.toU),dy=Math.abs(v-STREAM.v)-STREAM.half;
@@ -131,10 +133,10 @@ function streamDist(u,v){
 function pondDist(u,v){return Math.hypot((u-POND.u)/POND.ru,(v-POND.v)/POND.rv)}
 // Signed distance to the union of river + stream + pond water (negative
 // inside). The river water strip measured from the shore-a tiles is
-// u 520..535; the stream is the tile-row rectangle above, so the union
+// u 520..536; the stream is the tile-row rectangle above, so the union
 // is a clean T at the confluence with square, grid-aligned corners.
 function waterDist(u,v){
- const dRiver=Math.max(520-u,u-535);
+ const dRiver=Math.max(520-u,u-536);
  const dStream=streamDist(u,v);
  const t=Math.atan2((v-POND.v)/POND.rv,(u-POND.u)/POND.ru);
  const wob=1+.05*Math.sin(3*t+1.3)+.04*Math.sin(5*t+.5);
@@ -147,6 +149,24 @@ function waterDist(u,v){
 // and bulge where the stream meets it. Measured this way the stream
 // bank lines run straight along the tile row right up to the river.
 function bankDist(u,v){return Math.min(streamDist(u,v),(pondDist(u,v)-1)*100)}
+// Confluence box (u 496..640, v 620..692): painted as exact rectangles,
+// never by distance. River water is u 520..536 with sand banks
+// u 512..520 and u 536..544; stream water is v 648..664 with sand
+// banks v 640..648 and v 664..672. The sprite paints only the stream
+// rectangle east of u=520 plus L-shaped sand bands whose corner
+// squares (u 536..544 x v 640..648 and v 664..672) meet the river's
+// east sand bank at right angles. Everything else in the box is left
+// transparent so the shore tiles and grass show through untouched: no
+// distance band can erode the grass wedge tip or bulge water past
+// the bank lines.
+function confluencePaint(u,v){
+ if(u<496||u>=640||v<620||v>=692)return null;
+ if(v>=648&&v<664)return u>=520?'water':'none';
+ if(v>=640&&v<648)return u>=536?(v>=644?'sand':'band'):'none';
+ if(v>=664&&v<672)return u>=536?(v<668?'sand':'band'):'none';
+ if(u>=536&&u<544&&((v>=635&&v<640)||(v>=672&&v<677)))return 'sand';
+ return 'none';
+}
 function hash2(a,b){let h=Math.imul(a^0x9e3779b9,0x85ebca6b)^Math.imul(b^0xc2b2ae35,0x27d4eb2f);h^=h>>>13;return(h>>>0)/4294967296}
 // Vegetation whose canopy would hang over the stream, the pond shore or
 // either bridge is not drawn. Canopy centres sit above the anchor point,
@@ -209,7 +229,19 @@ function buildBackdrop(){
   // elsewhere the shore tiles already draw the river.
   const d=waterDist(u,v),dBank=bankDist(u,v);
   let col=null;
-  if(dBank<13){
+  const cp=confluencePaint(u,v);
+  if(cp!==null){
+   if(cp==='water'){
+    col=pick(WATER,hash2((x>>1)*3+1,(y>>1)*5+2));
+    if(hash2(Math.floor(x/7),y*11)<.07&&x%7<3)col=[0x8f,0xd0,0xe4];
+    else if(hash2(x*13,y*7)<.03)col=[0x35,0x7f,0xa3];
+   }else if(cp==='sand'){
+    col=pick(SAND,hash2((x>>1)*7+3,(y>>1)*3+1));
+   }else if(cp==='band'){
+    col=pick(SAND,hash2(x*5+9,y*11+4));
+    if(hash2(x*17,y*19)<.35)col=pick(GRASS,hash2(x*23,y*29));
+   }
+  }else if(dBank<13){
    if(d<0){
     col=pick(WATER,hash2((x>>1)*3+1,(y>>1)*5+2));
     // short pale wave dashes, like the shore tiles
