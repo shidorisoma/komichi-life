@@ -120,7 +120,15 @@ function isoRoute(x,y,X,Y){
    if(d<=64&&d<best&&iso.clear(u,v,a,b)){start=i;best=d}
   }
  }
- return [{x,y},nodeXY(start),...lanePath(start,end)]
+ const route=[{x,y},nodeXY(start),...lanePath(start,end)];
+ // A resident may already be ahead of its nearest grid point during a
+ // new instruction. Do not step back to that point if the next leg is
+ // close and directly walkable; keep the snap for recovery otherwise.
+ if(route.length>2){
+  const first=route[1],next=route[2],a=uv(first.x,first.y),b=uv(next.x,next.y);
+  if(Math.hypot(a[0]-u,a[1]-v)+Math.hypot(b[0]-a[0],b[1]-a[1])<=40&&iso.clear(u,v,...b))route.splice(1,1);
+ }
+ return route
 }
 const layers=iso.objects.filter(o=>!o.id.startsWith('bridge')),crossings=iso.objects.filter(o=>o.id.startsWith('bridge')),art=new Map(),floor=document.createElement('canvas');floor.width=town.width;floor.height=town.height;
 function paint(g,o){let a=iso.by.get(o.id).anchor;g.drawImage(art.get(o.id),town.origin.x+o.x-o.y-a.x,Math.round(town.origin.y+(o.x+o.y)/2-a.y))}
@@ -4651,7 +4659,7 @@ function stepResidentReplay(p,i,dt){
 }
 // Extra waypoints are in ground coordinates. Never cut a corner across a bank.
 function lanePath(start,end){
- const out=[];
+ const out=[iso.point(start)];
  let [a,b]=iso.point(start);
  for(const [u,v] of iso.path(start,end)){
   const len=Math.abs(u-a)+Math.abs(v-b),dx=Math.sign(u-a),dy=Math.sign(v-b);
@@ -4662,15 +4670,39 @@ function lanePath(start,end){
    const shift=Math.abs(mid-centre)<=14?(centre-mid)*(dx-dy):0;
    for(const w of [shift+6,shift+4,6,4,2]){
     if(!w||Math.abs(w)>16)continue;
-    const x=a+10*dx-dy*w,y=b+10*dy+dx*w,X=u-10*dx-dy*w,Y=v-10*dy+dx*w;
+    // The ramp must advance farther than its lateral shift: otherwise
+    // an isometric footstep can point backwards along the street.
+    const lead=Math.max(10,Math.abs(w)+2);
+    if(len<2*lead+4)continue;
+    const x=a+lead*dx-dy*w,y=b+lead*dy+dx*w,X=u-lead*dx-dy*w,Y=v-lead*dy+dx*w;
     if(iso.clear(a,b,x,y)&&iso.clear(x,y,X,Y)&&iso.clear(X,Y,u,v)){
-     out.push(xy(x,y),xy(X,Y));break
+     out.push([x,y],[X,Y]);break
     }
    }
   }
-  out.push(xy(u,v));a=u;b=v;
+  out.push([u,v]);a=u;b=v;
  }
- return out
+ // Keep the opposing lanes on long straights but remove needless short
+ // detours around their junctions. A shortcut is allowed only when the
+ // entire swept foot segment remains on the usable road/deck.
+ const smooth=[];
+ for(const pt of out){
+  smooth.push(pt);
+  while(smooth.length>=3){
+   const [a,b,c]=smooth.slice(-3);
+   const ab=Math.hypot(b[0]-a[0],b[1]-a[1]),bc=Math.hypot(c[0]-b[0],c[1]-b[1]);
+   const ac=Math.hypot(c[0]-a[0],c[1]-a[1]);
+   // A wider local allowance is safe for near-U-turns between short
+   // legs (including reroutes from an arbitrary point on a wide street).
+   const px=b[0]-a[0]-(b[1]-a[1]),py=(b[0]-a[0]+b[1]-a[1])/2;
+   const qx=c[0]-b[0]-(c[1]-b[1]),qy=(c[0]-b[0]+c[1]-b[1])/2;
+   const d=Math.hypot(px,py)*Math.hypot(qx,qy);
+   const reverses=d>0&&(px*qx+py*qy)/d<-.85&&ab<=32&&bc<=32;
+   if((ab+bc>40&&!reverses)||ab+bc-ac<1||!iso.clear(...a,...c))break;
+   smooth.splice(smooth.length-2,1);
+  }
+ }
+ return smooth.slice(1).map(([u,v])=>xy(u,v))
 }
 const gates=[...HOME_SPOT,5,6,7].map(i=>spot(i)),insideQueue=new WeakSet();
 function stepResidents(dt){
