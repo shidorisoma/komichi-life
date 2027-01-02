@@ -102,7 +102,10 @@ test('house numbers match the Space version reading order',()=>{
  assert.equal(q.PLOT_NUMBER['north-center'],2);
  assert.equal(q.PLOT_NUMBER['pergola-home'],5);
  assert.equal(q.PLOT_NUMBER['east-south'],11);
- assert.equal(Object.keys(q.PLOT_NUMBER).length,11);
+ assert.equal(q.PLOT_NUMBER['apartment-12'],12);
+ assert.equal(q.PLOT_NUMBER['apartment-13'],13);
+ assert.equal(q.PLOT_NUMBER['apartment-14'],14);
+ assert.equal(Object.keys(q.PLOT_NUMBER).length,14);
  const homes=Object.values(q.getHomes());
  for(const home of homes){
   if(home.mapPlotId)assert.equal(q.homeNumber(home),q.PLOT_NUMBER[home.mapPlotId]);
@@ -119,11 +122,11 @@ test('renaming a house trims to 30 chars and empty restores the default',()=>{
  assert.equal(home.name,q.homeDefaultName(home));
 });
 
-test('home tab lists all 11 fixed houses in number order',()=>{
+test('home tab lists all 14 fixed houses in number order',()=>{
  const q=loadModel();
  const entries=q.homeCardEntries().filter(entry=>entry.plot);
- assert.equal(entries.length,11);
- assert.equal(entries.map(entry=>entry.number).join(','),'1,2,3,4,5,6,7,8,9,10,11');
+ assert.equal(entries.length,14);
+ assert.equal(entries.map(entry=>entry.number).join(','),'1,2,3,4,5,6,7,8,9,10,11,12,13,14');
  assert.equal(entries[0].name,'凪澄の家');
  assert.equal(entries[1].name,'2番の家');
  assert.equal(entries[4].name,'夜玖の家');
@@ -134,11 +137,11 @@ test('home tab renders Space-format cards without management controls',()=>{
  const q=loadModel();
  q.renderHomeList();
  const html=q.getPanelBody();
- assert(html.includes('この街には11軒の家があり、それぞれに玄関があります。家を選ぶと、その家の中を覗けます。'));
+ assert(html.includes('この街には14軒の家（集合住宅の3戸を含みます）があり、それぞれに玄関があります。家を選ぶと、その家の中を覗けます。'));
  assert(html.includes('地図で番号を見る'));
- assert.equal((html.match(/class="homeCard"/g)||[]).length,11);
- assert.equal((html.match(/⌂ 中を見る/g)||[]).length,11);
- assert.equal((html.match(/名前を変更/g)||[]).length,11);
+ assert.equal((html.match(/class="homeCard"/g)||[]).length,14);
+ assert.equal((html.match(/⌂ 中を見る/g)||[]).length,14);
+ assert.equal((html.match(/名前を変更/g)||[]).length,14);
  assert(html.includes('空き家'));
  for(const forbidden of ['家の管理','お家探し','この家を削除','この場所へ引っ越す','入居者（0人でも保存できます）']){
   assert(!html.includes(forbidden),forbidden+' is not in the home tab');
@@ -169,10 +172,10 @@ test('renaming a vacant house persists a custom name and empty restores default'
  assert.equal(entry.customName,'');
 });
 
-test('resident edit home options cover all 11 houses',()=>{
+test('resident edit home options cover all 14 houses',()=>{
  const q=loadModel();
  const html=q.residentHomeOptions(q.chars[0]);
- assert.equal((html.match(/<option /g)||[]).length,11);
+ assert.equal((html.match(/<option /g)||[]).length,14);
  assert(html.includes('1番・凪澄の家'));
  assert(html.includes('5番・夜玖の家'));
  assert(html.includes('空き家'));
@@ -288,12 +291,12 @@ test('residents stopping at the same spot keep their distance',()=>{
  assert(Math.hypot(a.tx-b.tx,a.ty-b.ty)>=30,'destinations are not collapsed onto one point');
 });
 
-test('temporary default room images cover all 11 houses',()=>{
+test('temporary default room images cover all 14 houses',()=>{
  const fs=require('fs'),path=require('path'),vm=require('vm');
  const sandbox={window:{}};vm.createContext(sandbox);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'..','assets','room-images.js'),'utf8'),sandbox);
  const defaults=sandbox.window.__ROOM_IMAGE_DEFAULTS__;
- assert.equal(Object.keys(defaults).length,11,'all houses have a room image');
+ assert.equal(Object.keys(defaults).length,14,'all houses have a room image');
  for(const [plot,variants] of Object.entries(defaults)){
   assert(variants.normal&&variants.normal.startsWith('data:image/webp'),'normal image for '+plot);
  }
@@ -313,20 +316,20 @@ test('speed persists and pause is not offered',()=>{
  assert(html.includes('.panel{overflow-x:hidden;touch-action:pan-y}'),'detail panels do not scroll sideways');
 });
 
-test('expanded town has 11 house buildings with 11 reachable doors',()=>{
+test('expanded town has 11 house buildings plus 3 apartment units with 14 reachable doors',()=>{
  const q=loadModel();
  const houses=q.iso.objects.filter(o=>o.id.startsWith('house-'));
  assert.equal(houses.length,11,'11 house buildings are drawn');
  const kinds=new Set(houses.map(o=>o.id));
  for(const id of ['house-blue','house-green','house-terracotta'])assert(kinds.has(id),id+' is placed');
- assert.equal(q.HOME_SPOT.length,11);
+ assert.equal(q.HOME_SPOT.length,14);
  const doors=q.HOME_SPOT.map(i=>q.iso.places[i]);
  assert(doors.every(p=>p.door),'every house spot is a door');
- assert.equal(new Set(doors.map(p=>p.i)).size,11,'doors are distinct');
+ assert.equal(new Set(doors.map(p=>p.i)).size,14,'doors are distinct');
  for(const door of doors)for(const target of [5,6,7])q.iso.path(door.i,q.iso.places[target].i);
  const entrances=q.residentialPlots.map(plot=>q.homeEntrance({mapPlotId:plot.id}));
- assert.equal(new Set(entrances.map(p=>p.x+','+p.y)).size,11,'each plot has its own entrance');
- assert.equal(q.gates.length,14,'door queue covers 11 houses plus shop/cafe/bookshop');
+ assert.equal(new Set(entrances.map(p=>p.x+','+p.y)).size,14,'each plot has its own entrance');
+ assert.equal(q.gates.length,17,'door queue covers 14 homes plus shop/cafe/bookshop');
 });
 
 test('house number badges sit just above each roof',()=>{
@@ -487,7 +490,7 @@ test('shuffled front paths, street widths and connected walk grid',()=>{
 test('shuffled lots preserve house identity, service doors and clear approaches',()=>{
  const q=loadModel(),m=q.iso;
  const homes=m.objects.filter(o=>o.id.startsWith('house-'));
- const keys=[...q.HOME_SPOT,5,6,7];
+ const keys=[...q.HOME_SPOT.slice(0,11),5,6,7]; // apartment units 12-14 share one building, checked in apartments.test.cjs
  const buildings=[...homes,...['shop','cafe','bookshop'].map(id=>m.objects.find(o=>o.id===id))];
  buildings.forEach((o,j)=>{
   const p=m.places[keys[j]],box=m.by.get(o.id).footprint[0];
@@ -599,14 +602,17 @@ if(process.env.TOWN_WEEK==='1')test('nine residents, seven simulated days',()=>{
  b.Math=Object.create(Math);
  b.Math.random=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
  const q=loadModel(),prev=new Map();
- for(let j=2;j<9;j++)q.addResident({name:'テスト'+j});
+ for(let j=2;j<9;j++)q.addResident({name:'テスト'+j,...(j<5?{homePlotId:'apartment-'+(j+10)}:{})});
+ const units=q.chars.slice(2,5).map(p=>q.householdForResident(p).homeId);
+ assert.equal(new Set(units).size,3);assert.deepEqual(Array.from(units,id=>q.getHomes()[id].mapPlotId),['apartment-12','apartment-13','apartment-14']);
+ const seen=new Set();
  assert.equal(q.chars.length,9);
  q.setClock(7,0,2);q.setReplaying(true);
  let checks=0;
  for(let i=0;i<7*1440;i++){
   q.advanceOneMinute();q.tickLife();q.stepResidents(1);
   for(const p of q.chars){
-   if(!q.isOutdoorResident(p)){prev.delete(p);continue}
+   if(!q.isOutdoorResident(p)){const id=q.householdForResident(p).homeId;if(units.includes(id)&&['home','sleep'].includes(p.action)&&p.phaseState==='staying'){const e=q.homeEntrance(q.getHomes()[id]);assert(Math.hypot(p.x-e.x,p.y-e.y)<.01,'apartment home occupancy at own door');seen.add(id)}prev.delete(p);continue}
    checks++;
    assert(q.iso.pass(...q.uv(p.x,p.y)),p.name+' blocked at minute '+i);
    const a=prev.get(p);
@@ -615,7 +621,8 @@ if(process.env.TOWN_WEEK==='1')test('nine residents, seven simulated days',()=>{
    prev.set(p,{x:p.x,y:p.y,t});
   }
  }
- console.log({checks});
+ assert.equal(seen.size,3,'all three apartment units used over seven days');
+ console.log({checks,apartmentUnitsUsed:seen.size});
 });
 test('town raster, walk nodes, and scenery use one screen projection',()=>{
  const q=loadModel(),m=q.iso;

@@ -31,4 +31,7 @@ window.__ROOM_IMAGE_DEFAULTS__=(()=>{const I={
 "center-west-home":{"normal":I["gen-living-flip"],"empty":I["gen-living-flip"],"sleep":I["gen-living-flip"]},
 "east-grand":{"normal":I["gen-bedroom-flip"],"empty":I["gen-bedroom-flip"],"sleep":I["gen-bedroom-flip"]},
 "east-south":{"normal":I["gen-kitchen-flip"],"empty":I["gen-kitchen-flip"],"sleep":I["gen-kitchen-flip"]},
+"apartment-12":{"normal":I["gen-living"],"empty":I["gen-living"],"sleep":I["gen-living"]},
+"apartment-13":{"normal":I["gen-bedroom"],"empty":I["gen-bedroom"],"sleep":I["gen-bedroom"]},
+"apartment-14":{"normal":I["gen-attic"],"empty":I["gen-attic"],"sleep":I["gen-attic"]},
 }})();
