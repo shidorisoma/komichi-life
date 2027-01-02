@@ -35,7 +35,7 @@ function assertRoute(from,to,label){
  assert(Math.hypot(end.x-to.x,end.y-to.y)<80,label+' route does not end at the destination');
  return route;
 }
-assert.equal(q.residentialPlots.length,11);
+assert.equal(q.residentialPlots.length,14);
 for(const plot of q.residentialPlots){
  const door=q.homeEntrance({mapPlotId:plot.id});
  assert(door&&!q.isBlockedByStructure(door.x,door.y),'entrance blocked for '+plot.id);
@@ -52,4 +52,4 @@ assert(!q.movementSegmentClear(pondWest.x,pondWest.y,pondEast.x,pondEast.y),'Sho
 const riverWest=q.xy(480,300),riverEast=q.xy(576,300);
 assert(!q.movementSegmentClear(riverWest.x,riverWest.y,riverEast.x,riverEast.y),'Shortcut across the river allowed');
 assertRoute(pondWest,pondEast,'pond west to east around the shore');
-console.log('PASS all 11 entrances route to cafe/plaza, pond and east places reachable, water crossings stay on bridges, water shortcuts rejected');
+console.log('PASS all 14 entrances route to cafe/plaza, pond and east places reachable, water crossings stay on bridges, water shortcuts rejected');

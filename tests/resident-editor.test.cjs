@@ -32,7 +32,7 @@ const storage={};const fieldValues={};
 const b={console,Math,Date,Set,Map,WeakMap,JSON,Number,String,Object,Array,Promise,Infinity,performance:{now:()=>0},document:{getElementById:el,createElement:t=>t==='canvas'?canvas():el('created'),querySelectorAll:()=>[],querySelector:()=>el('query'),addEventListener:noop,body:el('body')},window:{addEventListener:noop},localStorage:{getItem:k=>storage[k]||null,setItem:(k,v)=>storage[k]=String(v),removeItem:k=>delete storage[k]},Image:FakeImg,FileReader:Reader,FormData:class{get(k){return fieldValues[k]??null}getAll(){return []}},ResizeObserver:class{observe(){}},devicePixelRatio:1,requestAnimationFrame:noop,setInterval:noop,setTimeout:noop,clearTimeout:noop,DOMMatrix:class{scale(){return this}},alert:noop,confirm:()=>true};
 function load(){
  vm.createContext(b);
- const exported='globalThis.qa={chars,renderResidentManager,householdForResident,relationshipFor,saveGame,avatarFrameFor,residentSpriteScale,residentHeightCm,residentHeightGuide,processAvatarImage,edit:id=>{editingResidentId=id;residentPageId=id;renderResidentManager()},getEditing:()=>editingResidentId,getViewing:()=>residentPageId};})();';
+ const exported='globalThis.qa={chars,renderResidentManager,homeCardEntries,homeEntrance,housingPreference,homes,householdForResident,relationshipFor,saveGame,avatarFrameFor,residentSpriteScale,residentHeightCm,residentHeightGuide,processAvatarImage,edit:id=>{editingResidentId=id;residentPageId=id;renderResidentManager()},getEditing:()=>editingResidentId,getViewing:()=>residentPageId};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);return b.qa
 }
 const key='komichi-life-v3-save-v1';
@@ -85,5 +85,21 @@ const key='komichi-life-v3-save-v1';
  const stale=el('avatarFileInput').onchange();el('avatarClearBtn').onclick();await stale;
  el('residentForm').onsubmit({preventDefault:noop});
  assert.equal(restored.avatarImage,'','stale upload overrode clear');assert(!restored.avatarStored);
+ // The real profile form commits the newly selected housing preference
+ // and routes to the requested vacant residence rather than teleporting.
+ q.edit(id);
+ assert(el('panelBody').innerHTML.includes('name="housingPreference"'));
+ const vacant=q.homeCardEntries().find(e=>e.plot&&!e.members.length);
+ assert(vacant);
+ const before={x:restored.x,y:restored.y};
+ Object.assign(restored,{action:'idle',phaseState:'idle',workHomeShift:false});
+ fieldValues.homePlot='plot:'+vacant.plot.id;fieldValues.housingPreference='near-work';
+ el('residentForm').onsubmit({preventDefault:noop});
+ assert.equal(q.housingPreference(restored),'near-work');
+ assert.notEqual(q.householdForResident(restored).homeId,home);
+ assert.equal(q.homes[q.householdForResident(restored).homeId].mapPlotId,vacant.plot.id);
+ assert.equal(restored.phaseState,'moving');assert.equal(restored.x,before.x);assert.equal(restored.y,before.y);
+ assert.equal(JSON.parse(storage[key]).residents.find(p=>p.id===id).housingPreference,'near-work');
+ console.log('PASS resident edit housing choice and actual saved permission');
  console.log('PASS add/edit, height, pending image, 4×4 validation, previews, legacy scale, replace, save/reload, clear race');
 })().catch(e=>{console.error(e);process.exit(1)});

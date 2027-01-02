@@ -259,6 +259,12 @@ for(const [landmark,label,,cy,,height,,,x,y] of east){
  add(label+'前',x,Math.max(y,safeY),{landmark});
 }
 benches.slice(3).forEach((o,j)=>registerBench(o,j+3));
+// Apartment units (Phase4): the building keeps its three existing front
+// approaches as dedicated entrances for units 12-14. Appended after every
+// earlier place so existing indices keep their meaning. The middle unit
+// shares the landmark stroll point's coordinates but is its own door.
+for(const [unit,x] of [[12,924],[13,1004],[14,1084]])
+ add('集合住宅'+unit+'番',x,1152,{door:[x,1140],apartmentUnit:unit});
 const fields=new Map;
 function field(goal){
  if(fields.has(goal))return fields.get(goal);

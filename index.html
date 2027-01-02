@@ -92,7 +92,7 @@
 <div class="hint" id="hint">住人をタップすると様子が見られます</div>
 <div class="panel" id="panel"><h3 id="panelTitle">街の地図</h3><div id="panelBody"></div></div><button id="housePeekReturn" type="button">家の一覧に戻る</button>
 <div class="status" id="residentStatus"></div><nav class="nav"><button class="active" data-tab="walk"><span class="ico">⌁</span>さんぽ</button><button data-tab="residents"><span class="ico">♙</span>住人</button><button data-tab="relations"><span class="ico">♡</span>関係</button><button data-tab="homes"><span class="ico">⌂</span>家</button><button data-tab="memories"><span class="ico">▤</span>ログ</button></nav></div>
-<script src="./assets/v3/town.js"></script><script src="./assets/v3/walk.js?v=310"></script><script src="./assets/sprites-data.js"></script><script src="./assets/room-images.js"></script><script>
+<script src="./assets/v3/town.js"></script><script src="./assets/v3/walk.js?v=311"></script><script src="./assets/sprites-data.js"></script><script src="./assets/room-images.js?v=311"></script><script>
 (()=>{
 const iso=makeTown(town,catalog),K=1.5;
 function xy(u,v){return {x:950+K*(14+u-v),y:1350+K*((u+v)/2-396)}}
@@ -114,7 +114,9 @@ function snap(x,y){
  return r
 }
 const nodeXY=i=>xy(...iso.point(i)),spot=i=>nodeXY(iso.places[i].i);
-const HOME_SPOT=[0,1,2,3,4,22,23,24,25,26,27];
+// 11 houses plus the three apartment units (places 53-55), each with
+// its own dedicated entrance approach on the apartments building.
+const HOME_SPOT=[0,1,2,3,4,22,23,24,25,26,27,53,54,55];
 function isoRoute(x,y,X,Y){
  let start=snap(x,y),end=snap(X,Y);
  const [u,v]=uv(x,y);
@@ -320,13 +322,34 @@ function endPeek(){
 }
 const houseObjects=iso.objects.filter(o=>o.id.startsWith('house-'));
 function houseBadgePoint(i){
+ if(i>=houseObjects.length){const p=spot(HOME_SPOT[i]);return {x:p.x,y:p.y-64}}
  const o=houseObjects[i],a=iso.by.get(o.id);
  const fx=town.origin.x+o.x-o.y-a.anchor.x+a.size[0]/2,fy=Math.round(town.origin.y+(o.x+o.y)/2-a.anchor.y);
  return mapWorld(fx,fy)
 }
+function doorNumberBadgeLayout(scale){
+ // At phone overview zoom the three adjacent apartment doors project
+ // to only ~10 CSS pixels apart. Keep the same anchor unless circles
+ // would overlap, then spread the screen-space badges gently.
+ const size=Number.isFinite(scale)&&scale>0?scale:1;
+ const points=HOME_SPOT.map((_,i)=>{const p=houseBadgePoint(i);return {x:p.x*size,y:p.y*size}});
+ const minGap=24;
+ for(let pass=0;pass<80;pass++){
+  let any=false;
+  for(let i=0;i<points.length;i++)for(let j=i+1;j<points.length;j++){
+   const a=points[i],b=points[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+   if(d>=minGap-.001)continue;
+   const x=d>1e-7?dx/d:1,y=d>1e-7?dy/d:0,amount=(minGap-d+.002)/2;
+   a.x-=x*amount;a.y-=y*amount;b.x+=x*amount;b.y+=y*amount;any=true;
+  }
+  if(!any)break;
+ }
+ return points.map(p=>({x:p.x/size,y:p.y/size}));
+}
 function drawDoorNumbers(scale){
- for(let i=0;i<11;i++){
-  const p=houseBadgePoint(i),active=i===focusDoor;
+ const positions=doorNumberBadgeLayout(scale);
+ for(let i=0;i<HOME_SPOT.length;i++){
+  const p=positions[i],active=i===focusDoor;
   ctx.save();ctx.translate(p.x,p.y);ctx.scale(1/scale,1/scale);
   ctx.beginPath();ctx.arc(0,-13,11,0,Math.PI*2);
   ctx.fillStyle=active?'#8d4026':'#fff8ea';ctx.fill();
@@ -531,7 +554,12 @@ const homeLayoutCatalog={
 };
 // Staggered house plots for a storybook hillside rather than a geometric grid.
 const residentialPlots=PAINTED_PLOTS.map(plot=>({...plot,...artPoint(...plot.anchor)}));
-const PLOT_NUMBER={'north-west':1,'north-center':2,'south-west':3,'south-center':4,'pergola-home':5,'south-east':6,'garden-home':7,'lake-home':8,'center-west-home':9,'east-grand':10,'east-south':11};
+// Phase4: the apartments building stays one building; its three existing
+// front approaches become dedicated entrances for units 12-14. The plot
+// ids are the stable mapPlotId values Dot's moving logic builds on, and
+// homeEntrance() resolves each unit to its own door place.
+for(const unit of [12,13,14])residentialPlots.push({id:'apartment-'+unit,label:'集合住宅'+unit+'番',anchor:[0,0],approach:[],footprint:[[0,0],[1,0],[1,1],[0,1]],apartmentUnit:unit});
+const PLOT_NUMBER={'north-west':1,'north-center':2,'south-west':3,'south-center':4,'pergola-home':5,'south-east':6,'garden-home':7,'lake-home':8,'center-west-home':9,'east-grand':10,'east-south':11,'apartment-12':12,'apartment-13':13,'apartment-14':14};
 residentialPlots.forEach(p=>Object.assign(p,spot(HOME_SPOT[PLOT_NUMBER[p.id]-1])));
 const locs={cafe:6,shop:5,bookshop:7,plaza:16,'bench-river':12,'bench-path':8,bridge:19,'flower-west':14,'flower-east':17,'flower-south':20,'wisteria-walk':16};
 places.forEach(p=>{if(p.id in locs)Object.assign(p,spot(locs[p.id]))});
@@ -629,10 +657,10 @@ function residentHomeOptions(editing){
  const currentHome=homes[currentHomeId];
  const options=homeCardEntries().filter(entry=>entry.plot).map(entry=>{
   const occupants=entry.members.filter(p=>p.id!==editing.id).map(p=>p.name);
-  const selected=entry.home&&currentHomeId===entry.home.id?' selected':'';
+  const selected=entry.home&&(editing.pendingRelocationHomeId||currentHomeId)===entry.home.id?' selected':'';
   return '<option value="plot:'+entry.plot.id+'"'+selected+'>'+entry.number+'番・'+escapeHtml(entry.name)+'（'+(occupants.length?'入居者：'+escapeHtml(occupants.join('、')):'空き家')+'）</option>';
  });
- if(currentHome&&(!currentHome.mapPlotId||homeForPlot(currentHome.mapPlotId)?.id!==currentHome.id))options.unshift('<option value="home:'+escapeHtml(currentHome.id)+'" selected>'+escapeHtml(homeDisplayName(currentHome))+'（現在の家）</option>');
+ if(currentHome&&(!currentHome.mapPlotId||homeForPlot(currentHome.mapPlotId)?.id!==currentHome.id))options.unshift('<option value="home:'+escapeHtml(currentHome.id)+'"'+(editing.pendingRelocationHomeId?'':' selected')+'>'+escapeHtml(homeDisplayName(currentHome))+'（現在の家）</option>');
  return options.join('');
 }
 let townExteriorCache=null;
@@ -653,11 +681,74 @@ function rememberHomeDeparture(p,home){
   p.homeDeparture={home:{id:home.id,mapPlotId:home.mapPlotId,x:home.x,y:home.y,layoutKey:home.layoutKey}};
  }
 }
-function assignResidentHome(p,homeId){
- if(!p)return;
+function assignResidentHome(p,homeId,reason='手動'){
+ if(!p||!homes[homeId])return false;
  const previous=homes[householdForResident(p).homeId];
- if(previous?.id!==homeId){rememberHomeDeparture(p,previous);movePurchasedOwnership(p,previous?.id,homeId)}
- p.homeId=homeId;
+ if(previous?.id===homeId){p.homeId=homeId;delete p.pendingRelocationHomeId;delete p.pendingRelocationMemberIds;return false}
+ if(previous){
+  // Convert the old resident-based stock before membership changes.
+  householdFoodStore(p);
+  rememberHomeDeparture(p,previous);
+  movePurchasedOwnership(p,previous.id,homeId);
+  moveIndividualFurniture(p,previous.id,homeId);
+ }
+ p.homeId=homeId;p.homeMovePending=true;p.lastHousingMoveDay=calendarDay;
+ delete p.pendingRelocationHomeId;delete p.pendingRelocationMemberIds;
+ addDiary(p.name+'は'+(previous?homeLabel(previous)+'から':'')+homeLabel(homes[homeId])+'へ引っ越した（'+reason+'）。');
+ return true;
+}
+function moveIndividualFurniture(p,oldHome,newHome){
+ const target=homes[newHome];
+ const targetRooms=(target?.roomIds||[]).map(id=>rooms[id]).filter(Boolean);
+ if(!targetRooms.length)return;
+ for(const item of furniture){
+  if(item.homeId!==oldHome||item.ownershipType!=='individual'||item.ownerId!==p.id)continue;
+  const oldRoom=rooms[item.roomId],room=targetRooms.find(r=>r.type===oldRoom?.type)||targetRooms[0];
+  if(oldRoom)oldRoom.furnitureIds=(oldRoom.furnitureIds||[]).filter(id=>id!==item.instanceId);
+  item.homeId=newHome;item.roomId=room.id;item.placed=false;
+  room.furnitureIds=[...new Set([...(room.furnitureIds||[]),item.instanceId])];
+ }
+}
+function housingBusy(p){
+ return p.workHomeShift||['work','workInside','workOutside','workExit','workEnter','social','date'].includes(p.action);
+}
+function beginHousingWalk(p,i){
+ const home=homes[householdForResident(p).homeId],entry=home&&homeEntrance(home);
+ if(!entry)return false;
+ // Leave the actual old entrance. Never let the generic alreadyInside
+ // shortcut classify the old house as the new one (even adjacent units).
+ if((p.action==='home'||p.action==='sleep')&&p.phaseState==='staying'){
+  p.phaseState='idle';p.pose='stand';
+ }
+ p.homeHobby=null;
+ const sleep=isResidentSleepTime(p);
+ const started=setAction(p,i,sleep?'sleep':'home',entry.x,entry.y,'新居へ向かっている',sleep?'新居で眠っている':'新居でひと休みしている','sit',sleep?60:18);
+ if(started){delete p.homeMovePending;return true}
+ return false;
+}
+function requestResidentMove(p,homeId,reason='手動'){
+ if(!p||!homes[homeId])return false;
+ if(householdForResident(p).homeId===homeId){delete p.pendingRelocationHomeId;delete p.pendingRelocationMemberIds;return false}
+ if(housingBusy(p)){
+  if(p.pendingRelocationHomeId===homeId)return false;
+  p.pendingRelocationHomeId=homeId;p.pendingRelocationMemberIds=homeMembers(homeId).map(q=>q.id).sort();
+  addDiary(p.name+'は今の用事が終わったら'+homeLabel(homes[homeId])+'へ引っ越すことにした。');
+  return true;
+ }
+ if(!assignResidentHome(p,homeId,reason))return false;
+ syncHomePlaces();beginHousingWalk(p,chars.indexOf(p));
+ return true;
+}
+function processPendingHousingMove(p,i){
+ if(p.pendingRelocationHomeId){
+  const target=homes[p.pendingRelocationHomeId],expected=p.pendingRelocationMemberIds;
+  delete p.pendingRelocationHomeId;delete p.pendingRelocationMemberIds;
+  const stillExpected=target&&Array.isArray(expected)&&JSON.stringify(homeMembers(target.id).map(q=>q.id).sort())===JSON.stringify(expected);
+  if(stillExpected&&assignResidentHome(p,target.id)){syncHomePlaces()}
+  else if(!target||!stillExpected)addDiary(p.name+'の引っ越しは、予定した住居の入居状況が変わったため見送られた。');
+ }
+ if(p.homeMovePending)return beginHousingWalk(p,i);
+ return false;
 }
 function departureHomeFor(p){
  const home=p?.homeDeparture?.home;
@@ -669,21 +760,13 @@ function availableResidentialPlot(){const used=new Set(Object.values(homes).map(
 // House placement and household changes must refresh any ongoing home/sleep route.
 function syncResidentHomeDestination(p){
  if(!p)return;
- if(p.action!=='home'&&p.action!=='sleep'){
-  if(p.phaseState==='moving'){p.routePoints=roadRoute(p.x,p.y,p.tx,p.ty,null,p);p.routeIndex=1;p.stuckTime=0;p.routeRetries=0}
-  return;
- }
+ if(p.homeMovePending){if(!housingBusy(p))beginHousingWalk(p,chars.indexOf(p));return}
+ if(p.action!=='home'&&p.action!=='sleep')return;
  const home=homes[householdForResident(p).homeId];
- if(!home)return;
+ if(!home||p.workHomeShift)return;
  const entrance=homeEntrance(home);
- if(p.phaseState==='staying'){
-  p.x=entrance.x;p.y=entrance.y;p.tx=entrance.x;p.ty=entrance.y;
-  p.routePoints=[];p.routeIndex=0;p.stuckTime=0;p.routeRetries=0;
- }else if(p.phaseState==='moving'){
-  p.tx=entrance.x;p.ty=entrance.y;
-  p.routePoints=roadRoute(p.x,p.y,p.tx,p.ty,home,p);
-  p.routeIndex=1;p.stuckTime=0;p.routeRetries=0;
- }
+ if(Math.hypot(p.tx-entrance.x,p.ty-entrance.y)<.01&&(!p.phaseState||p.phaseState==='moving'||Math.hypot(p.x-entrance.x,p.y-entrance.y)<.01))return;
+ p.homeMovePending=true;beginHousingWalk(p,chars.indexOf(p));
 }
 function relocateHome(homeId,plotId){const home=homes[homeId],plot=residentialPlots.find(p=>p.id===plotId);if(!home||!plot||Object.values(homes).some(h=>h.id!==homeId&&h.mapPlotId===plotId))return false;chars.filter(p=>householdForResident(p).homeId===homeId).forEach(p=>rememberHomeDeparture(p,home));home.mapPlotId=plot.id;home.x=plot.x;home.y=plot.y;syncHomePlaces();chars.filter(p=>householdForResident(p).homeId===homeId).forEach(syncResidentHomeDestination);renderResidentStatus();saveGame(true);drawWorld();return true}
 function createHomeFromTemplate(layoutKey,residentIds){
@@ -769,7 +852,7 @@ function renderHomeList(){
    :'<div class="homeCardButtons" style="grid-template-columns:1fr 1fr 1.2fr"><button class="actionBtn homeLocate" data-n="'+entry.number+'">玄関へ</button><button class="actionBtn homeEnterButton" data-key="'+escapeHtml(entry.key)+'">⌂ 中を見る</button><button class="actionBtn homeRenameButton" data-key="'+escapeHtml(entry.key)+'">名前を変更</button></div>';
   return '<div class="homeCard"><div class="homeCardHead"><span class="homeNumberBadge">'+badge+'</span><span class="homeCardName">'+escapeHtml(entry.name)+'</span></div><div class="homeCardResidents">'+residents+'</div>'+action+'</div>';
  }).join('');
- body.innerHTML='<p class="homesIntro">この街には11軒の家があり、それぞれに玄関があります。家を選ぶと、その家の中を覗けます。</p><button class="actionBtn homesMapButton" id="openHouseNumberMap">地図で番号を見る</button>'+cards;
+ body.innerHTML='<p class="homesIntro">この街には14軒の家（集合住宅の3戸を含みます）があり、それぞれに玄関があります。家を選ぶと、その家の中を覗けます。</p><button class="actionBtn homesMapButton" id="openHouseNumberMap">地図で番号を見る</button>'+cards;
  if(panelEl)panelEl.scrollTop=scrollTop;
  document.getElementById('openHouseNumberMap').onclick=()=>{
   showDoors();
@@ -1091,7 +1174,9 @@ function homeExteriorGeometry(home){
 }
 function pointInHouseFootprint(home,x,y){
  const hit=iso.solidAt(...uv(x,y));
- return !!hit&&hit===houseObjects[PLOT_NUMBER[home.mapPlotId]-1];
+ if(!hit)return false;
+ if(PLOT_NUMBER[home.mapPlotId]>houseObjects.length)return hit.id==='apartments';
+ return hit===houseObjects[PLOT_NUMBER[home.mapPlotId]-1];
 }
 function pointSegmentDistance(x,y,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/Math.max(1,dx*dx+dy*dy)));return Math.hypot(x-a.x-dx*t,y-a.y-dy*t)}
 const WORLD_BUILDINGS=Object.fromEntries(['shop','cafe','bookshop'].map(id=>{
@@ -4191,6 +4276,57 @@ function startFacilityVisit(p,i,id,duration){
  p.facilityId=id;
  return true;
 }
+const HOUSING_MIN_DAYS=7,HOUSING_COOLDOWN_DAYS=30,HOUSING_RESERVE=3000;
+function housingPreference(p){return ['near-work','cohabit'].includes(p?.housingPreference)?p.housingPreference:'off'}
+function setHousingPreference(p,mode){
+ const next=['near-work','cohabit'].includes(mode)?mode:'off';
+ if(next!==housingPreference(p)){p.housingPreference=next;p.housingOptInDay=calendarDay}
+}
+function housingEligible(p,mode){
+ const home=homes[householdForResident(p).homeId];
+ return !!home&&housingPreference(p)===mode&&Number.isFinite(p.housingOptInDay)&&calendarDay-p.housingOptInDay>=HOUSING_MIN_DAYS&&
+  (!Number.isFinite(p.lastHousingMoveDay)||calendarDay-p.lastHousingMoveDay>=HOUSING_COOLDOWN_DAYS)&&
+  homeMembers(home.id).length===1&&(Number(p.money)||0)>=HOUSING_RESERVE&&
+  !p.homeMovePending&&!p.pendingRelocationHomeId&&!housingBusy(p)&&p.action!=='sleep'&&p.phaseState!=='moving';
+}
+function housingCommuteTarget(p){
+ if(!p.jobTitle||p.workOutside||p.workStyle==='none'||/自宅|在宅|配信|ストリーマー|streamer|streaming|リモート|オンライン/.test(String(p.workplace||'')))return null;
+ const place=workPlaceFor(p);
+ return place&&(place.facilityId?facilityEntrance(place.facilityId):WORLD_BUILDINGS[place.id]?spot(locs[place.id]):Number.isFinite(place.x)&&Number.isFinite(place.y)?place:null);
+}
+function housingRouteDistance(from,to){
+ const route=isoRoute(from.x,from.y,to.x,to.y);
+ if(route.length<2||Math.hypot(route.at(-1).x-to.x,route.at(-1).y-to.y)>12)return Infinity;
+ return route.slice(1).reduce((sum,point,i)=>sum+Math.hypot(point.x-route[i].x,point.y-route[i].y),0);
+}
+function considerAutonomousHousing(){
+ // Explicitly enabled residents only. Bounded checks, no repeated random
+ // moves or involuntary dissolution of an existing household.
+ if(minute!==0||hour<9||hour>20||editingResidentId||editingHomeKey)return;
+ for(const r of Object.values(relationships)){
+  const [a,b]=(r.residentIds||[]).map(residentById);
+  const qualifies=a&&b&&housingPreference(a)==='cohabit'&&housingPreference(b)==='cohabit'&&['恋人','家族'].includes(r.status)&&(r.affection??0)>=70&&(r.trust??0)>=70;
+  if(!qualifies){delete r.housingBondSince;continue}
+  if(!Number.isFinite(r.housingBondSince))r.housingBondSince=calendarDay;
+  if(calendarDay-r.housingBondSince<HOUSING_MIN_DAYS||!housingEligible(a,'cohabit')||!housingEligible(b,'cohabit'))continue;
+  // Both residents are living alone. Move into the other's existing home;
+  // keep the emptied home (and its shared supplies) intact.
+  const [mover,host]=String(a.id)<String(b.id)?[b,a]:[a,b];
+  const target=householdForResident(host).homeId;
+  if(!chars.some(q=>q.pendingRelocationHomeId===target)&&requestResidentMove(mover,target,'同居希望'))host.lastHousingMoveDay=calendarDay;
+ }
+ for(const p of chars){
+  if(!housingEligible(p,'near-work'))continue;
+  const target=housingCommuteTarget(p);if(!target)continue;
+  const current=homes[householdForResident(p).homeId],from=homeEntrance(current);
+  const oldDistance=housingRouteDistance(from,target);
+  if(!Number.isFinite(oldDistance)||oldDistance<100)continue;
+  const vacant=homeCardEntries().filter(entry=>entry.plot&&entry.members.length===0&&(!entry.home||!chars.some(q=>q.pendingRelocationHomeId===entry.home.id))).map(entry=>({entry,dist:housingRouteDistance(entry.home?homeEntrance(entry.home):entry.plot,target)})).filter(x=>Number.isFinite(x.dist)).sort((a,b)=>a.dist-b.dist);
+  const first=vacant[0];if(!first||oldDistance-first.dist<100||first.dist>oldDistance*.65)continue;
+  const home=first.entry.home||ensureHomeForPlot(first.entry.plot.id,{save:false});
+  if(home&&homeMembers(home.id).length===0)requestResidentMove(p,home.id,'勤務先への通いやすさ');
+ }
+}
 function chooseRoutine(p,i){
  p.fishingTrip=false;p.photoTrip=false;p.shoppingTrip=false;p.errandTrip=false;p.mealSkill=null;p.mealBonusApplied=false;
  if(p.action==='social'){
@@ -4202,6 +4338,7 @@ function chooseRoutine(p,i){
  }
  const workPlan=workPlanFor(p);
   if(workPlan&&p.priorityStyle==='work'){startWork(p,i,workPlan);return}
+  if(processPendingHousingMove(p,i))return;
   if(isResidentSleepTime(p)){const household=householdForResident(p);const home=getPlace(household.homeId);const partner=household.partner;const partnerSleeping=partner&&partner.action==='sleep'&&partner.phaseState==='staying';const offset=partner?(p.id<partner.id?-12:12):((i%2)*14-7);const sleepX=home.x+offset;const sleepY=home.y+48+(partner?0:(i%3)*5);const stayText=partnerSleeping?partner.name+'と一緒に眠っている':'家で眠っている';setAction(p,i,'sleep',sleepX,sleepY,'家へ帰っている',stayText,'sit',55+Math.random()*15);return}
  if(sharedGoal&&cafeOpen()){
   const goalPairIds=sharedGoalPairId?(relationships[sharedGoalPairId]?.residentIds||[]):['nagisumi','yaku'];
@@ -4705,6 +4842,7 @@ function tryAutoTreat(nowStamp){
  return false;
 }
 function tickLife(){
+ considerAutonomousHousing();
  chars.forEach(p=>{const n=p.needs;n.energy=Math.max(8,n.energy-.12);n.hunger=Math.max(8,n.hunger-.08);n.mood=Math.max(20,Math.min(100,n.mood+(n.energy<25?-.15:.025)))});
  const nowStamp=calendarDay*1440+hour*60+minute;
  expireFacilityGoods(nowStamp);
@@ -5234,7 +5372,7 @@ function renderResidentManager(){
  const editing=chars.find(p=>p.id===editingResidentId)||null;
  const viewing=chars.find(p=>p.id===residentPageId)||null;
  if(editing){
-  body.innerHTML='<div class="residentPageHeader residentEditHeader"><button class="relationBack" id="residentPageBack">‹</button><b>住人を編集</b><span class="headerActions"><button type="submit" form="residentForm" id="residentSaveBtn" class="headerSave">保存</button><button type="button" id="cancelResidentEdit" class="headerCancel">キャンセル</button></span></div><form class="residentForm" id="residentForm"><label>名前<input name="name" maxlength="24" required value="'+escapeHtml(editing.name)+'"></label><label>プロフィール（性別・年齢・外見など）<textarea name="detail" maxlength="500">'+escapeHtml(editing.profile?.detail||'')+'</textarea></label><label>身長（cm・任意）<input name="heightCm" type="number" inputmode="numeric" min="1" max="400" step="1" value="'+residentHeightCm(editing)+'"><span class="subtle" id="heightGuide">'+residentHeightGuide(residentHeightCm(editing))+'</span></label><label>趣味（上から順に優先）<textarea name="hobbies" maxlength="500">'+escapeHtml(editing.hobbies||'')+'</textarea><span class="subtle">1行に1つずつ入力。上にある趣味ほど優先されます。</span></label><label>特記事項（特別な行動ルール）<textarea name="specialNotes" maxlength="500">'+escapeHtml(editing.specialNotes||'')+'</textarea><span class="subtle">特定の相手への反応や、通常と異なる行動条件など。</span></label><label>料理<select name="cookingSkill"><option value="good" '+(cookingSkillOf(editing)==='good'?'selected':'')+'>得意</option><option value="normal" '+(cookingSkillOf(editing)==='normal'?'selected':'')+'>普通</option><option value="poor" '+(cookingSkillOf(editing)==='poor'?'selected':'')+'>不得意</option><option value="none" '+(cookingSkillOf(editing)==='none'?'selected':'')+'>作らない</option></select><span class="subtle">得意な人が作ると、空腹と気力が大きく回復します。不得意な人はあまり作らず、喫茶店で食べることが増えます。同居の人が作れる場合は、その人の料理を家で食べます。</span></label><div class="metricTitle">生活リズム・行動傾向</div><div class="workTwoCols"><label>生活リズム<select name="lifeRhythm"><option value="morning" '+((editing.lifeRhythm||'normal')==='morning'?'selected':'')+'>朝型</option><option value="normal" '+((editing.lifeRhythm||'normal')==='normal'?'selected':'')+'>標準</option><option value="night" '+(editing.lifeRhythm==='night'?'selected':'')+'>夜型</option></select></label><label>行動の優先傾向<select name="priorityStyle"><option value="health" '+((editing.priorityStyle||'balanced')==='health'?'selected':'')+'>体調・睡眠優先</option><option value="balanced" '+((editing.priorityStyle||'balanced')==='balanced'?'selected':'')+'>バランス型</option><option value="work" '+(editing.priorityStyle==='work'?'selected':'')+'>仕事・責任優先</option><option value="relationships" '+(editing.priorityStyle==='relationships'?'selected':'')+'>人間関係優先</option><option value="hobbies" '+(editing.priorityStyle==='hobbies'?'selected':'')+'>趣味・自分の時間優先</option></select></label></div><label>家<select name="homePlot">'+residentHomeOptions(editing)+'</select></label><div class="metricTitle">仕事・勤務設定</div><label>職業・役割<input name="jobTitle" maxlength="60" value="'+escapeHtml(editing.jobTitle||'')+'"></label><div class="metricTitle">収入設定</div><label>収入方式<select name="incomeMode"><option value="fixed">固定給</option><option value="mixed">固定＋ランダム</option><option value="random">ランダムのみ</option></select></label><label id="incomeFixedField">固定収入（円）<input name="fixedIncome" type="number" min="0" step="100"></label><div class="workTwoCols" id="incomeRandomFields"><label>ランダム下限（円）<input name="randomIncomeMin" type="number" min="0" step="100"></label><label>ランダム上限（円）<input name="randomIncomeMax" type="number" min="0" step="100"></label></div><label class="checkSetting"><input name="supportRemittance" type="checkbox"><span>仕送りあり（実家から週1回）</span></label><label id="supportRemittanceField">仕送りの金額（円）<input name="supportRemittanceAmount" type="number" min="0" step="100"></label><label class="checkSetting"><input name="supportScholarship" type="checkbox"><span>奨学金あり（週1回支給）</span></label><label id="supportScholarshipField">奨学金の金額（円）<input name="supportScholarshipAmount" type="number" min="0" step="100"></label><label>勤務形態<select name="workStyle"><option value="none" '+((editing.workStyle||'none')==='none'?'selected':'')+'>仕事なし</option><option value="fixed" '+(editing.workStyle==='fixed'?'selected':'')+'>固定勤務</option><option value="irregular" '+(editing.workStyle==='irregular'?'selected':'')+'>不規則勤務</option><option value="free" '+(editing.workStyle==='free'?'selected':'')+'>自由・自営業</option></select></label><div class="fixedWorkTimes" id="fixedWorkTimes"><div class="timeRange"><label>開始時間<input name="workStart" type="time" value="'+escapeHtml(editing.workStart||'09:00')+'"></label><span>〜</span><label>終了時間<input name="workEnd" type="time" value="'+escapeHtml(editing.workEnd||'17:00')+'"></label></div></div><div class="workTwoCols"><label>勤務頻度<select name="workFrequency"><option value="daily">毎日</option><option value="weekdays">月〜金</option><option value="weekends">土日</option><option value="randomHigh">ランダム多め（週5〜7日）</option><option value="randomLow">ランダム少なめ（週1〜4日）</option><option value="weekly">ランダム週◯回</option><option value="fixedDays">曜日固定</option></select></label><div><label id="workDaysPerWeekField">週の勤務回数<input name="workDaysPerWeek" type="number" min="1" max="7" value="3"></label><div id="fixedWorkDaysField" class="workDayChecks"><span>勤務する曜日</span><div><label><input type="checkbox" name="workDays" value="0">日</label><label><input type="checkbox" name="workDays" value="1">月</label><label><input type="checkbox" name="workDays" value="2">火</label><label><input type="checkbox" name="workDays" value="3">水</label><label><input type="checkbox" name="workDays" value="4">木</label><label><input type="checkbox" name="workDays" value="5">金</label><label><input type="checkbox" name="workDays" value="6">土</label></div></div></div><label>勤務時間の長さ<select name="workDuration"><option value="short" '+(editing.workDuration==='short'?'selected':'')+'>短め</option><option value="normal" '+((editing.workDuration||'normal')==='normal'?'selected':'')+'>普通</option><option value="long" '+(editing.workDuration==='long'?'selected':'')+'>長め</option></select></label></div><label>勤務先・主な場所<input name="workplace" maxlength="100" value="'+escapeHtml(editing.workplace||'')+'"></label><label class="checkSetting"><input name="workOutside" type="checkbox" '+(editing.workOutside?'checked':'')+'><span>街の外で働く（勤務中は街に表示しない）</span></label><label class="checkSetting"><input name="makanai" type="checkbox" '+(editing.makanai?'checked':'')+'><span>まかないあり（勤務日に勤務先で食事が出る）</span></label><div class="callSettingRow"><label class="checkSetting"><input name="urgentCall" type="checkbox" '+(editing.urgentCall?'checked':'')+'><span>急な呼び出しがある</span></label><label class="callFrequencyField" id="callFrequencyField">頻度<select name="callFrequency"><option value="low" '+((editing.callFrequency||'normal')==='low'?'selected':'')+'>少なめ</option><option value="normal" '+((editing.callFrequency||'normal')==='normal'?'selected':'')+'>普通</option><option value="high" '+(editing.callFrequency==='high'?'selected':'')+'>多め</option></select></label></div><label>社交性 <span class="subtle" id="sociabilityValue">'+Math.round(editing.sociability??50)+' / 100</span><input name="sociability" type="range" min="0" max="100" step="5" value="'+Math.round(editing.sociability??50)+'"></label><label>好奇心 <span class="subtle" id="curiosityValue">'+Math.round(editing.curiosity??50)+' / 100</span><input name="curiosity" type="range" min="0" max="100" step="5" value="'+Math.round(editing.curiosity??50)+'"></label><label>活動性 <span class="subtle" id="activityLevelValue">'+Math.round(editing.activityLevel??50)+' / 100</span><input name="activityLevel" type="range" min="0" max="100" step="5" value="'+Math.round(editing.activityLevel??50)+'"></label><div class="metricTitle">外見設定</div><p class="subtle">アイコン・歩行姿・詳細用の立ち絵は別々に登録できます。</p><div><span class="subtle">アイコン画像（下のメニューや住人一覧に表示されます）</span><div class="iconEditRow"><span id="iconPreview">'+residentAvatar(editing)+'</span><input id="iconFileInput" type="file" accept="image/*"></div><button type="button" id="iconClearBtn">アイコンを削除（通常表示に戻す）</button><span class="imageImportStatus" id="iconImportStatus" role="status"></span><span class="subtle">選んだ画像は自動で正方形に切り取り、小さくして保存します。保存ボタンを押すと反映されます。</span></div><div><span class="subtle">アバター画像（街の中を歩く姿です）</span><div class="iconEditRow"><span id="avatarPreview">'+(editing.avatarImage?'<img class="avatar avatarImg" src="'+editing.avatarImage+'" alt="">':'<span class="subtle">未設定</span>')+'</span><input id="avatarFileInput" type="file" accept="image/*"></div><label>画像の種類<select id="avatarModeSelect"><option value="sheet">歩行シート（4×4）</option><option value="single">全身1枚</option></select></label><button type="button" id="avatarClearBtn">アバターを削除（通常表示に戻す）</button><span class="imageImportStatus" id="avatarImportStatus" role="status"></span><label id="avatarGridField">街での表示<select id="avatarGridMode"><option value="authored">素材の体格・身長差をそのまま使う（推奨）</option><option value="legacy">以前の表示サイズを維持</option></select></label><label id="avatarDirectionField" hidden>立ち・歩行プレビューの向き<select id="avatarDirection"><option value="0">正面</option><option value="1">右</option><option value="2">左</option><option value="3">後ろ</option></select></label><canvas id="avatarFrames" class="avatarFramePreview" width="320" height="88" hidden aria-label="同じ足元基準の立つ・歩く・立つ・歩くプレビュー"></canvas><span class="subtle">4×4の正方形（制作基準640×640・1マス160px。800×800なども可）。1行目=正面、2行目=右、3行目=左、4行目=後ろ／列は立つ・踏み出す・立つ・逆脚。透明な素材はマス形状を維持。枠線入り画像より、完成した透過PNGがおすすめです。</span></div><div><span class="subtle">立ち絵（住人の詳細ページに表示されます）</span><div class="iconEditRow"><span id="standingPreview">'+(editing.standingImage?'<img class="avatar avatarImg" src="'+editing.standingImage+'" alt="">':'<span class="subtle">未設定</span>')+'</span><input id="standingFileInput" type="file" accept="image/*"></div><button type="button" id="standingClearBtn">立ち絵を削除</button><span class="imageImportStatus" id="standingImportStatus" role="status"></span><span class="subtle">選んだ画像は小さくして保存し、保存ボタンを押すと反映されます。背景は自動で透過します。</span></div><div class="colorFields"><label>髪色<input name="hair" type="color" value="'+safeColor(editing.hair,'#655b4c')+'"></label><label>服の色<input name="color" type="color" value="'+safeColor(editing.color,'#778768')+'"></label></div></form>';
+  body.innerHTML='<div class="residentPageHeader residentEditHeader"><button class="relationBack" id="residentPageBack">‹</button><b>住人を編集</b><span class="headerActions"><button type="submit" form="residentForm" id="residentSaveBtn" class="headerSave">保存</button><button type="button" id="cancelResidentEdit" class="headerCancel">キャンセル</button></span></div><form class="residentForm" id="residentForm"><label>名前<input name="name" maxlength="24" required value="'+escapeHtml(editing.name)+'"></label><label>プロフィール（性別・年齢・外見など）<textarea name="detail" maxlength="500">'+escapeHtml(editing.profile?.detail||'')+'</textarea></label><label>身長（cm・任意）<input name="heightCm" type="number" inputmode="numeric" min="1" max="400" step="1" value="'+residentHeightCm(editing)+'"><span class="subtle" id="heightGuide">'+residentHeightGuide(residentHeightCm(editing))+'</span></label><label>趣味（上から順に優先）<textarea name="hobbies" maxlength="500">'+escapeHtml(editing.hobbies||'')+'</textarea><span class="subtle">1行に1つずつ入力。上にある趣味ほど優先されます。</span></label><label>特記事項（特別な行動ルール）<textarea name="specialNotes" maxlength="500">'+escapeHtml(editing.specialNotes||'')+'</textarea><span class="subtle">特定の相手への反応や、通常と異なる行動条件など。</span></label><label>料理<select name="cookingSkill"><option value="good" '+(cookingSkillOf(editing)==='good'?'selected':'')+'>得意</option><option value="normal" '+(cookingSkillOf(editing)==='normal'?'selected':'')+'>普通</option><option value="poor" '+(cookingSkillOf(editing)==='poor'?'selected':'')+'>不得意</option><option value="none" '+(cookingSkillOf(editing)==='none'?'selected':'')+'>作らない</option></select><span class="subtle">得意な人が作ると、空腹と気力が大きく回復します。不得意な人はあまり作らず、喫茶店で食べることが増えます。同居の人が作れる場合は、その人の料理を家で食べます。</span></label><div class="metricTitle">生活リズム・行動傾向</div><div class="workTwoCols"><label>生活リズム<select name="lifeRhythm"><option value="morning" '+((editing.lifeRhythm||'normal')==='morning'?'selected':'')+'>朝型</option><option value="normal" '+((editing.lifeRhythm||'normal')==='normal'?'selected':'')+'>標準</option><option value="night" '+(editing.lifeRhythm==='night'?'selected':'')+'>夜型</option></select></label><label>行動の優先傾向<select name="priorityStyle"><option value="health" '+((editing.priorityStyle||'balanced')==='health'?'selected':'')+'>体調・睡眠優先</option><option value="balanced" '+((editing.priorityStyle||'balanced')==='balanced'?'selected':'')+'>バランス型</option><option value="work" '+(editing.priorityStyle==='work'?'selected':'')+'>仕事・責任優先</option><option value="relationships" '+(editing.priorityStyle==='relationships'?'selected':'')+'>人間関係優先</option><option value="hobbies" '+(editing.priorityStyle==='hobbies'?'selected':'')+'>趣味・自分の時間優先</option></select></label></div><label>家<select name="homePlot">'+residentHomeOptions(editing)+'</select></label><label>自律引っ越し<select name="housingPreference"><option value="off" '+(housingPreference(editing)==='off'?'selected':'')+'>許可しない（手動のみ）</option><option value="near-work" '+(housingPreference(editing)==='near-work'?'selected':'')+'>一人暮らしのまま職場に近い家へ</option><option value="cohabit" '+(housingPreference(editing)==='cohabit'?'selected':'')+'>恋人・家族と同居（双方許可）</option></select></label><div class="subtle">設定した住人のみ。7日間の条件維持・30日間隔・資金に余裕があり、既存の同居を解消しない場合に実行します。共有の持ち物は元の家に残ります。</div><div class="metricTitle">仕事・勤務設定</div><label>職業・役割<input name="jobTitle" maxlength="60" value="'+escapeHtml(editing.jobTitle||'')+'"></label><div class="metricTitle">収入設定</div><label>収入方式<select name="incomeMode"><option value="fixed">固定給</option><option value="mixed">固定＋ランダム</option><option value="random">ランダムのみ</option></select></label><label id="incomeFixedField">固定収入（円）<input name="fixedIncome" type="number" min="0" step="100"></label><div class="workTwoCols" id="incomeRandomFields"><label>ランダム下限（円）<input name="randomIncomeMin" type="number" min="0" step="100"></label><label>ランダム上限（円）<input name="randomIncomeMax" type="number" min="0" step="100"></label></div><label class="checkSetting"><input name="supportRemittance" type="checkbox"><span>仕送りあり（実家から週1回）</span></label><label id="supportRemittanceField">仕送りの金額（円）<input name="supportRemittanceAmount" type="number" min="0" step="100"></label><label class="checkSetting"><input name="supportScholarship" type="checkbox"><span>奨学金あり（週1回支給）</span></label><label id="supportScholarshipField">奨学金の金額（円）<input name="supportScholarshipAmount" type="number" min="0" step="100"></label><label>勤務形態<select name="workStyle"><option value="none" '+((editing.workStyle||'none')==='none'?'selected':'')+'>仕事なし</option><option value="fixed" '+(editing.workStyle==='fixed'?'selected':'')+'>固定勤務</option><option value="irregular" '+(editing.workStyle==='irregular'?'selected':'')+'>不規則勤務</option><option value="free" '+(editing.workStyle==='free'?'selected':'')+'>自由・自営業</option></select></label><div class="fixedWorkTimes" id="fixedWorkTimes"><div class="timeRange"><label>開始時間<input name="workStart" type="time" value="'+escapeHtml(editing.workStart||'09:00')+'"></label><span>〜</span><label>終了時間<input name="workEnd" type="time" value="'+escapeHtml(editing.workEnd||'17:00')+'"></label></div></div><div class="workTwoCols"><label>勤務頻度<select name="workFrequency"><option value="daily">毎日</option><option value="weekdays">月〜金</option><option value="weekends">土日</option><option value="randomHigh">ランダム多め（週5〜7日）</option><option value="randomLow">ランダム少なめ（週1〜4日）</option><option value="weekly">ランダム週◯回</option><option value="fixedDays">曜日固定</option></select></label><div><label id="workDaysPerWeekField">週の勤務回数<input name="workDaysPerWeek" type="number" min="1" max="7" value="3"></label><div id="fixedWorkDaysField" class="workDayChecks"><span>勤務する曜日</span><div><label><input type="checkbox" name="workDays" value="0">日</label><label><input type="checkbox" name="workDays" value="1">月</label><label><input type="checkbox" name="workDays" value="2">火</label><label><input type="checkbox" name="workDays" value="3">水</label><label><input type="checkbox" name="workDays" value="4">木</label><label><input type="checkbox" name="workDays" value="5">金</label><label><input type="checkbox" name="workDays" value="6">土</label></div></div></div><label>勤務時間の長さ<select name="workDuration"><option value="short" '+(editing.workDuration==='short'?'selected':'')+'>短め</option><option value="normal" '+((editing.workDuration||'normal')==='normal'?'selected':'')+'>普通</option><option value="long" '+(editing.workDuration==='long'?'selected':'')+'>長め</option></select></label></div><label>勤務先・主な場所<input name="workplace" maxlength="100" value="'+escapeHtml(editing.workplace||'')+'"></label><label class="checkSetting"><input name="workOutside" type="checkbox" '+(editing.workOutside?'checked':'')+'><span>街の外で働く（勤務中は街に表示しない）</span></label><label class="checkSetting"><input name="makanai" type="checkbox" '+(editing.makanai?'checked':'')+'><span>まかないあり（勤務日に勤務先で食事が出る）</span></label><div class="callSettingRow"><label class="checkSetting"><input name="urgentCall" type="checkbox" '+(editing.urgentCall?'checked':'')+'><span>急な呼び出しがある</span></label><label class="callFrequencyField" id="callFrequencyField">頻度<select name="callFrequency"><option value="low" '+((editing.callFrequency||'normal')==='low'?'selected':'')+'>少なめ</option><option value="normal" '+((editing.callFrequency||'normal')==='normal'?'selected':'')+'>普通</option><option value="high" '+(editing.callFrequency==='high'?'selected':'')+'>多め</option></select></label></div><label>社交性 <span class="subtle" id="sociabilityValue">'+Math.round(editing.sociability??50)+' / 100</span><input name="sociability" type="range" min="0" max="100" step="5" value="'+Math.round(editing.sociability??50)+'"></label><label>好奇心 <span class="subtle" id="curiosityValue">'+Math.round(editing.curiosity??50)+' / 100</span><input name="curiosity" type="range" min="0" max="100" step="5" value="'+Math.round(editing.curiosity??50)+'"></label><label>活動性 <span class="subtle" id="activityLevelValue">'+Math.round(editing.activityLevel??50)+' / 100</span><input name="activityLevel" type="range" min="0" max="100" step="5" value="'+Math.round(editing.activityLevel??50)+'"></label><div class="metricTitle">外見設定</div><p class="subtle">アイコン・歩行姿・詳細用の立ち絵は別々に登録できます。</p><div><span class="subtle">アイコン画像（下のメニューや住人一覧に表示されます）</span><div class="iconEditRow"><span id="iconPreview">'+residentAvatar(editing)+'</span><input id="iconFileInput" type="file" accept="image/*"></div><button type="button" id="iconClearBtn">アイコンを削除（通常表示に戻す）</button><span class="imageImportStatus" id="iconImportStatus" role="status"></span><span class="subtle">選んだ画像は自動で正方形に切り取り、小さくして保存します。保存ボタンを押すと反映されます。</span></div><div><span class="subtle">アバター画像（街の中を歩く姿です）</span><div class="iconEditRow"><span id="avatarPreview">'+(editing.avatarImage?'<img class="avatar avatarImg" src="'+editing.avatarImage+'" alt="">':'<span class="subtle">未設定</span>')+'</span><input id="avatarFileInput" type="file" accept="image/*"></div><label>画像の種類<select id="avatarModeSelect"><option value="sheet">歩行シート（4×4）</option><option value="single">全身1枚</option></select></label><button type="button" id="avatarClearBtn">アバターを削除（通常表示に戻す）</button><span class="imageImportStatus" id="avatarImportStatus" role="status"></span><label id="avatarGridField">街での表示<select id="avatarGridMode"><option value="authored">素材の体格・身長差をそのまま使う（推奨）</option><option value="legacy">以前の表示サイズを維持</option></select></label><label id="avatarDirectionField" hidden>立ち・歩行プレビューの向き<select id="avatarDirection"><option value="0">正面</option><option value="1">右</option><option value="2">左</option><option value="3">後ろ</option></select></label><canvas id="avatarFrames" class="avatarFramePreview" width="320" height="88" hidden aria-label="同じ足元基準の立つ・歩く・立つ・歩くプレビュー"></canvas><span class="subtle">4×4の正方形（制作基準640×640・1マス160px。800×800なども可）。1行目=正面、2行目=右、3行目=左、4行目=後ろ／列は立つ・踏み出す・立つ・逆脚。透明な素材はマス形状を維持。枠線入り画像より、完成した透過PNGがおすすめです。</span></div><div><span class="subtle">立ち絵（住人の詳細ページに表示されます）</span><div class="iconEditRow"><span id="standingPreview">'+(editing.standingImage?'<img class="avatar avatarImg" src="'+editing.standingImage+'" alt="">':'<span class="subtle">未設定</span>')+'</span><input id="standingFileInput" type="file" accept="image/*"></div><button type="button" id="standingClearBtn">立ち絵を削除</button><span class="imageImportStatus" id="standingImportStatus" role="status"></span><span class="subtle">選んだ画像は小さくして保存し、保存ボタンを押すと反映されます。背景は自動で透過します。</span></div><div class="colorFields"><label>髪色<input name="hair" type="color" value="'+safeColor(editing.hair,'#655b4c')+'"></label><label>服の色<input name="color" type="color" value="'+safeColor(editing.color,'#778768')+'"></label></div></form>';
   document.getElementById('residentPageBack').onclick=()=>{editingResidentId='';renderResidentManager()};
   const form=document.getElementById('residentForm');const workStyleSelect=form.elements.workStyle,fixedTimes=document.getElementById('fixedWorkTimes'),workFrequencySelect=form.elements.workFrequency,workDaysPerWeekField=document.getElementById('workDaysPerWeekField'),fixedWorkDaysField=document.getElementById('fixedWorkDaysField'),incomeModeSelect=form.elements.incomeMode,incomeFixedField=document.getElementById('incomeFixedField'),incomeRandomFields=document.getElementById('incomeRandomFields');const callCheck=form.elements.urgentCall,callFrequencyField=document.getElementById('callFrequencyField');const updateWorkFields=()=>{fixedTimes.style.display=workStyleSelect.value==='fixed'?'block':'none'};const updateFrequencyFields=()=>{workDaysPerWeekField.style.display=workFrequencySelect.value==='weekly'?'block':'none';fixedWorkDaysField.style.display=workFrequencySelect.value==='fixedDays'?'block':'none'};workFrequencySelect.value=editing.workFrequency||'weekdays';form.elements.workDaysPerWeek.value=editing.workDaysPerWeek??3;form.querySelectorAll('input[name="workDays"]').forEach(el=>el.checked=Array.isArray(editing.workDays)?editing.workDays.includes(Number(el.value)):false);workFrequencySelect.addEventListener('change',updateFrequencyFields);updateFrequencyFields();const updateIncomeFields=()=>{incomeFixedField.style.display=incomeModeSelect.value==='random'?'none':'block';incomeRandomFields.style.display=incomeModeSelect.value==='fixed'?'none':'grid'};incomeModeSelect.value=editing.incomeMode||'fixed';form.elements.fixedIncome.value=editing.fixedIncome??1500;form.elements.randomIncomeMin.value=editing.randomIncomeMin??0;form.elements.randomIncomeMax.value=editing.randomIncomeMax??0;incomeModeSelect.addEventListener('change',updateIncomeFields);updateIncomeFields();const supportRemitCheck=form.elements.supportRemittance,supportRemitField=document.getElementById('supportRemittanceField'),supportScholCheck=form.elements.supportScholarship,supportScholField=document.getElementById('supportScholarshipField');supportRemitCheck.checked=!!editing.supportRemittance;form.elements.supportRemittanceAmount.value=editing.supportRemittanceAmount??0;supportScholCheck.checked=!!editing.supportScholarship;form.elements.supportScholarshipAmount.value=editing.supportScholarshipAmount??0;const updateSupportFields=()=>{supportRemitField.style.display=supportRemitCheck.checked?'block':'none';supportScholField.style.display=supportScholCheck.checked?'block':'none'};supportRemitCheck.addEventListener('change',updateSupportFields);supportScholCheck.addEventListener('change',updateSupportFields);updateSupportFields();const updateCallFields=()=>{callFrequencyField.style.display=callCheck.checked?'grid':'none'};workStyleSelect.addEventListener('change',updateWorkFields);callCheck.addEventListener('change',updateCallFields);updateWorkFields();updateCallFields();['sociability','curiosity','activityLevel'].forEach(key=>{const slider=form.elements[key],value=document.getElementById(key+'Value');slider.addEventListener('input',()=>{value.textContent=Number(slider.value)+' / 100'})});let iconDraft,avatarDraft,standingDraft,avatarModeDraft=editing.avatarMode==='single'?'single':'sheet';
   let avatarGridDraft=editing.avatarGridMode==='authored'||(!editing.avatarImage&&!editing.avatarStored)?'authored':'legacy';
@@ -5300,9 +5438,10 @@ function renderResidentManager(){
   bindImage('standing',img=>processAvatarImage(img,'single'),data=>{standingDraft=data;document.getElementById('standingPreview').innerHTML='<img class="avatar avatarImg" src="'+escapeHtml(data)+'" alt="">'},()=>{standingDraft='';document.getElementById('standingPreview').innerHTML='<span class="subtle">未設定</span>'});
   updateAvatarPreview();
   form.onsubmit=e=>{e.preventDefault();if(pending.size)return;const p=residentById(editingResidentId);if(!p)return;const fd=new FormData(form);const rawHeight=String(fd.get('heightCm')||'').trim();p.heightCm=rawHeight?Math.max(1,Math.min(400,Math.round(Number(rawHeight)||1))):null;p.name=String(fd.get('name')||'').trim()||p.name;p.profile={...p.profile,detail:String(fd.get('detail')||'').trim()};p.hobbies=String(fd.get('hobbies')||'').trim();p.specialNotes=String(fd.get('specialNotes')||'').trim();p.lifeRhythm=String(fd.get('lifeRhythm')||'normal');p.priorityStyle=String(fd.get('priorityStyle')||'balanced');p.jobTitle=String(fd.get('jobTitle')||'').trim();p.workStyle=String(fd.get('workStyle')||'none');p.cookingSkill=String(fd.get('cookingSkill')||'normal');p.incomeMode=String(fd.get('incomeMode')||'fixed');p.supportRemittance=fd.get('supportRemittance')==='on';p.supportRemittanceAmount=Math.max(0,Math.floor(Number(fd.get('supportRemittanceAmount'))||0));p.supportScholarship=fd.get('supportScholarship')==='on';p.supportScholarshipAmount=Math.max(0,Math.floor(Number(fd.get('supportScholarshipAmount'))||0));p.makanai=fd.get('makanai')==='on';p.fixedIncome=Math.max(0,Math.floor(Number(fd.get('fixedIncome'))||0));p.randomIncomeMin=Math.max(0,Math.floor(Number(fd.get('randomIncomeMin'))||0));p.randomIncomeMax=Math.max(p.randomIncomeMin,Math.floor(Number(fd.get('randomIncomeMax'))||0));p.workFrequency=String(fd.get('workFrequency')||'weekdays');p.workDaysPerWeek=Math.max(1,Math.min(7,Math.floor(Number(fd.get('workDaysPerWeek'))||3)));p.workDays=fd.getAll('workDays').map(Number).filter(d=>d>=0&&d<=6);p.workWeekKey=-1;p.workWeekDays=[];p.workDuration=String(fd.get('workDuration')||'normal');p.workplace=String(fd.get('workplace')||'').trim();p.workOutside=fd.get('workOutside')==='on';p.workStart=String(fd.get('workStart')||'09:00');p.workEnd=String(fd.get('workEnd')||'17:00');p.urgentCall=fd.get('urgentCall')==='on';p.callFrequency=String(fd.get('callFrequency')||'normal');p.sociability=Math.max(0,Math.min(100,Number(fd.get('sociability'))||0));p.curiosity=Math.max(0,Math.min(100,Number(fd.get('curiosity'))||0));p.activityLevel=Math.max(0,Math.min(100,Number(fd.get('activityLevel'))||0));p.hair=safeColor(fd.get('hair'),'#655b4c');p.color=safeColor(fd.get('color'),'#778768');if(iconDraft!==undefined)p.icon=iconDraft;if(avatarDraft!==undefined){p.avatarImage=avatarDraft;p.avatarMode=avatarModeDraft;delete p.avatarStored;delete AVATAR_IMAGES[p.id]}if(avatarModeDraft==='sheet')p.avatarGridMode=avatarGridDraft;if(standingDraft!==undefined){p.standingImage=standingDraft;delete p.standingStored;}
+ const mode=String(fd.get('housingPreference')||'off');setHousingPreference(p,mode);
  const homeChoice=String(fd.get('homePlot')||'');
- if(homeChoice.startsWith('plot:')){const nextHome=ensureHomeForPlot(homeChoice.slice(5),{save:false});if(nextHome&&householdForResident(p).homeId!==nextHome.id)assignResidentHome(p,nextHome.id)}
- else if(homeChoice.startsWith('home:')){const nextHome=homes[homeChoice.slice(5)];if(nextHome&&householdForResident(p).homeId!==nextHome.id)assignResidentHome(p,nextHome.id)}
+ if(homeChoice.startsWith('plot:')){const nextHome=ensureHomeForPlot(homeChoice.slice(5),{save:false});if(nextHome)requestResidentMove(p,nextHome.id)}
+ else if(homeChoice.startsWith('home:')){const nextHome=homes[homeChoice.slice(5)];if(nextHome)requestResidentMove(p,nextHome.id)}
  syncHomePlaces();ensureAllRelationships();renderResidentStatus();if(saveGame(true)){editingResidentId='';renderResidentManager()}};document.getElementById('cancelResidentEdit').onclick=()=>{editingResidentId='';renderResidentManager()};
   return;
  }
@@ -5313,6 +5452,7 @@ function renderResidentManager(){
    '<div class="metricTitle">プロフィール</div><div class="residentProfileText">'+escapeHtml(viewing.profile?.detail||'プロフィール情報は未登録です。')+'</div>'+(residentHeightCm(viewing)?'<div class="subtle">身長 '+residentHeightCm(viewing)+' cm</div>':'')+
    '<div class="metricTitle">趣味</div><div class="residentProfileText">'+(String(viewing.hobbies||'').split(/[\\n,、，;；]+/).map(h=>h.trim()).filter(Boolean).map(h=>'<div class="residentHistoryRow">'+escapeHtml(h)+'</div>').join('')||'<span class="subtle">趣味はまだ登録されていません。</span>')+'</div>'+
    '<div class="metricTitle">職業名</div><div class="residentProfileText">'+escapeHtml(viewing.jobTitle||'未設定')+'</div>'+
+   '<div class="metricTitle">住居</div><div class="residentProfileText">'+escapeHtml(homeLabel(homes[householdForResident(viewing).homeId]))+(viewing.pendingRelocationHomeId&&homes[viewing.pendingRelocationHomeId]?'（用事の後に'+escapeHtml(homeLabel(homes[viewing.pendingRelocationHomeId]))+'へ引っ越す予定）':'')+'</div>'+
    '<div class="metricTitle">現在の状態</div>'+meter('元気',viewing.needs.energy)+meter('満腹',100-viewing.needs.hunger)+meter('気分',viewing.needs.mood)+
    '<div class="metricTitle">所持金</div><div class="residentProfileText">¥'+Math.floor(Number(viewing.money)||0).toLocaleString('ja-JP')+'</div>'+
    '<div class="metricTitle">個人の持ち物</div><div class="residentProfileText">'+(ownedPurchasedItems(viewing).filter(item=>item.ownerId===viewing.id).map(item=>'<div class="residentHistoryRow">'+escapeHtml(item.name)+(item.giftFromName?'（'+escapeHtml(residentById(item.giftFromId)?.name||item.giftFromName)+'からの贈り物）':'')+(item.category==='花'&&Number.isFinite(item.expiresAt)?'・あと'+Math.max(0,Math.ceil((item.expiresAt-goodsStamp())/1440))+'日':'')+'</div>').join('')||'<span class="subtle">まだありません。</span>')+'</div>'+
@@ -5356,7 +5496,7 @@ if(t==='relations'){
    row.innerHTML='<select id="relationStatusSelect">'+['知り合い','友人','親友','家族','恋人'].map(st=>'<option value="'+st+'"'+(st===relation.status?' selected':'')+'>'+st+'</option>').join('')+'</select><span class="relationStatusBtns"><button type="button" class="residentJumpBtn" id="saveRelationStatus">保存</button><button type="button" class="residentJumpBtn" id="cancelRelationStatus">キャンセル</button></span>';
    document.getElementById('saveRelationStatus').onclick=()=>{
     const next=document.getElementById('relationStatusSelect').value;
-    if(next!==relation.status){relation.status=next;relation.statusLocked=true;addDiary(relation.label+'の関係が「'+next+'」になった。');saveGame(true)}
+    if(next!==relation.status){delete relation.housingBondSince;relation.status=next;relation.statusLocked=true;addDiary(relation.label+'の関係が「'+next+'」になった。');saveGame(true)}
     showTab('relations',true);
    };
    document.getElementById('cancelRelationStatus').onclick=()=>showTab('relations',true);
