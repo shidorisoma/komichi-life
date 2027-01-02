@@ -92,7 +92,7 @@
 <div class="hint" id="hint">住人をタップすると様子が見られます</div>
 <div class="panel" id="panel"><h3 id="panelTitle">街の地図</h3><div id="panelBody"></div></div><button id="housePeekReturn" type="button">家の一覧に戻る</button>
 <div class="status" id="residentStatus"></div><nav class="nav"><button class="active" data-tab="walk"><span class="ico">⌁</span>さんぽ</button><button data-tab="residents"><span class="ico">♙</span>住人</button><button data-tab="relations"><span class="ico">♡</span>関係</button><button data-tab="homes"><span class="ico">⌂</span>家</button><button data-tab="memories"><span class="ico">▤</span>ログ</button></nav></div>
-<script src="./assets/v3/town.js"></script><script src="./assets/v3/walk.js?v=310"></script><script src="./assets/sprites-data.js"></script><script src="./assets/room-images.js"></script><script>
+<script src="./assets/v3/town.js"></script><script src="./assets/v3/walk.js?v=311"></script><script src="./assets/sprites-data.js"></script><script src="./assets/room-images.js"></script><script>
 (()=>{
 const iso=makeTown(town,catalog),K=1.5;
 function xy(u,v){return {x:950+K*(14+u-v),y:1350+K*((u+v)/2-396)}}
@@ -114,7 +114,9 @@ function snap(x,y){
  return r
 }
 const nodeXY=i=>xy(...iso.point(i)),spot=i=>nodeXY(iso.places[i].i);
-const HOME_SPOT=[0,1,2,3,4,22,23,24,25,26,27];
+// 11 houses plus the three apartment units (places 53-55), each with
+// its own dedicated entrance approach on the apartments building.
+const HOME_SPOT=[0,1,2,3,4,22,23,24,25,26,27,53,54,55];
 function isoRoute(x,y,X,Y){
  let start=snap(x,y),end=snap(X,Y);
  const [u,v]=uv(x,y);
@@ -320,12 +322,13 @@ function endPeek(){
 }
 const houseObjects=iso.objects.filter(o=>o.id.startsWith('house-'));
 function houseBadgePoint(i){
+ if(i>=houseObjects.length){const p=spot(HOME_SPOT[i]);return {x:p.x,y:p.y-64}}
  const o=houseObjects[i],a=iso.by.get(o.id);
  const fx=town.origin.x+o.x-o.y-a.anchor.x+a.size[0]/2,fy=Math.round(town.origin.y+(o.x+o.y)/2-a.anchor.y);
  return mapWorld(fx,fy)
 }
 function drawDoorNumbers(scale){
- for(let i=0;i<11;i++){
+ for(let i=0;i<HOME_SPOT.length;i++){
   const p=houseBadgePoint(i),active=i===focusDoor;
   ctx.save();ctx.translate(p.x,p.y);ctx.scale(1/scale,1/scale);
   ctx.beginPath();ctx.arc(0,-13,11,0,Math.PI*2);
@@ -531,7 +534,12 @@ const homeLayoutCatalog={
 };
 // Staggered house plots for a storybook hillside rather than a geometric grid.
 const residentialPlots=PAINTED_PLOTS.map(plot=>({...plot,...artPoint(...plot.anchor)}));
-const PLOT_NUMBER={'north-west':1,'north-center':2,'south-west':3,'south-center':4,'pergola-home':5,'south-east':6,'garden-home':7,'lake-home':8,'center-west-home':9,'east-grand':10,'east-south':11};
+// Phase4: the apartments building stays one building; its three existing
+// front approaches become dedicated entrances for units 12-14. The plot
+// ids are the stable mapPlotId values Dot's moving logic builds on, and
+// homeEntrance() resolves each unit to its own door place.
+for(const unit of [12,13,14])residentialPlots.push({id:'apartment-'+unit,label:'集合住宅'+unit+'番',anchor:[0,0],approach:[],footprint:[[0,0],[1,0],[1,1],[0,1]],apartmentUnit:unit});
+const PLOT_NUMBER={'north-west':1,'north-center':2,'south-west':3,'south-center':4,'pergola-home':5,'south-east':6,'garden-home':7,'lake-home':8,'center-west-home':9,'east-grand':10,'east-south':11,'apartment-12':12,'apartment-13':13,'apartment-14':14};
 residentialPlots.forEach(p=>Object.assign(p,spot(HOME_SPOT[PLOT_NUMBER[p.id]-1])));
 const locs={cafe:6,shop:5,bookshop:7,plaza:16,'bench-river':12,'bench-path':8,bridge:19,'flower-west':14,'flower-east':17,'flower-south':20,'wisteria-walk':16};
 places.forEach(p=>{if(p.id in locs)Object.assign(p,spot(locs[p.id]))});
@@ -769,7 +777,7 @@ function renderHomeList(){
    :'<div class="homeCardButtons" style="grid-template-columns:1fr 1fr 1.2fr"><button class="actionBtn homeLocate" data-n="'+entry.number+'">玄関へ</button><button class="actionBtn homeEnterButton" data-key="'+escapeHtml(entry.key)+'">⌂ 中を見る</button><button class="actionBtn homeRenameButton" data-key="'+escapeHtml(entry.key)+'">名前を変更</button></div>';
   return '<div class="homeCard"><div class="homeCardHead"><span class="homeNumberBadge">'+badge+'</span><span class="homeCardName">'+escapeHtml(entry.name)+'</span></div><div class="homeCardResidents">'+residents+'</div>'+action+'</div>';
  }).join('');
- body.innerHTML='<p class="homesIntro">この街には11軒の家があり、それぞれに玄関があります。家を選ぶと、その家の中を覗けます。</p><button class="actionBtn homesMapButton" id="openHouseNumberMap">地図で番号を見る</button>'+cards;
+ body.innerHTML='<p class="homesIntro">この街には14軒の家（集合住宅の3戸を含みます）があり、それぞれに玄関があります。家を選ぶと、その家の中を覗けます。</p><button class="actionBtn homesMapButton" id="openHouseNumberMap">地図で番号を見る</button>'+cards;
  if(panelEl)panelEl.scrollTop=scrollTop;
  document.getElementById('openHouseNumberMap').onclick=()=>{
   showDoors();
@@ -1091,7 +1099,9 @@ function homeExteriorGeometry(home){
 }
 function pointInHouseFootprint(home,x,y){
  const hit=iso.solidAt(...uv(x,y));
- return !!hit&&hit===houseObjects[PLOT_NUMBER[home.mapPlotId]-1];
+ if(!hit)return false;
+ if(PLOT_NUMBER[home.mapPlotId]>houseObjects.length)return hit.id==='apartments';
+ return hit===houseObjects[PLOT_NUMBER[home.mapPlotId]-1];
 }
 function pointSegmentDistance(x,y,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/Math.max(1,dx*dx+dy*dy)));return Math.hypot(x-a.x-dx*t,y-a.y-dy*t)}
 const WORLD_BUILDINGS=Object.fromEntries(['shop','cafe','bookshop'].map(id=>{

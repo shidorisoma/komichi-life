@@ -65,7 +65,7 @@ assert.equal(restored.hour,12);assert.equal(restored.minute,34);assert.equal(res
 assert.equal(JSON.stringify(restored.chars.map(p=>p.id)),JSON.stringify(expectedIds));
 assert.equal(JSON.stringify(Object.keys(restored.homes)),JSON.stringify(expectedHomes));
 assert.equal(JSON.parse(storage['komichi-life-v3-save-v1']).furnitureWorld.furniture.length,furnitureCount);
-console.log('PASS: passable destinations, 11 two-way home approaches, reserved meeting arrival, legacy save migration');
+console.log('PASS: passable destinations, 14 two-way home approaches, reserved meeting arrival, legacy save migration');
 // Scenery is drawn from standalone objects sorted by ground depth; cafe
 // seats must not be buried behind the cafe building's depth.
 {

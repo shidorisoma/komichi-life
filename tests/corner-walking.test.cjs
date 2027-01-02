@@ -24,7 +24,7 @@ const reroute=isoRoute(start.x,start.y,goal.x,goal.y).map(t=>uv(t.x,t.y));
 assert(!same(reroute[1],[720,124]),'replan unnecessarily walked backwards to snap');
 safe(reroute);assert.deepEqual(reroute.at(-1),iso.point(iso.places[6].i));
 // The long straight lanes on bridges, precise destinations, and all
-// 2,756 pairwise route segments are checked in town-collision.test.cjs.
+// 3,080 pairwise route segments are checked in town-collision.test.cjs.
 // Here enforce that a cheap, locally removable detour cannot survive.
 let checked=0;
 for(const a of iso.places)for(const b of iso.places){
@@ -43,7 +43,7 @@ for(const a of iso.places)for(const b of iso.places){
  }
  checked++;
 }
-assert.equal(checked,2756);
+assert.equal(checked,3080);
 console.log('PASS corner overshoot and mid-route resnap regression; '+checked+' routes');
 // Two arbitrary mid-street starts can produce longer but completely
 // removable hooks at wide intersections. They are not named landmarks.
