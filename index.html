@@ -3580,7 +3580,7 @@ let end=nodeXY(snap(targetX,targetY));
    }
   }
  }
- p.tx=targetX=end.x;p.ty=targetY=end.y;p.benchExit=null;
+ p.tx=targetX=end.x;p.ty=targetY=end.y;
 p.routePoints=isoRoute(p.x,p.y,targetX,targetY);
 
 
@@ -4482,7 +4482,7 @@ function tickLife(){
   // and writes nothing. Only two residents who are actually next to each
   // other, both standing or sitting still, sometimes strike up a real
   // conversation - and only that conversation counts.
-  const canChat=isOutdoorResident(a)&&isOutdoorResident(b)&&(a.phaseState==='staying'||a.phaseState==='idle')&&(b.phaseState==='staying'||b.phaseState==='idle')&&!isSocialBusy(a)&&!isSocialBusy(b)&&a.action!=='work'&&b.action!=='work'&&a.action!=='workInside'&&b.action!=='workInside'&&a.action!=='sleep'&&b.action!=='sleep'&&a.action!=='date'&&b.action!=='date'&&Math.hypot(a.x-b.x,a.y-b.y)<62&&chatClear(a,b);
+  const canChat=isOutdoorResident(a)&&isOutdoorResident(b)&&(a.phaseState==='staying'||a.phaseState==='idle')&&(b.phaseState==='staying'||b.phaseState==='idle')&&!isSocialBusy(a)&&!isSocialBusy(b)&&a.action!=='work'&&b.action!=='work'&&a.action!=='workInside'&&b.action!=='workInside'&&a.action!=='sleep'&&b.action!=='sleep'&&a.action!=='date'&&b.action!=='date'&&(Math.hypot(a.x-b.x,a.y-b.y)<62||(a.action==='cafe'&&b.action==='cafe'&&a.phaseState==='staying'&&b.phaseState==='staying'&&Number.isFinite(a.cafeSeat)&&Number.isFinite(b.cafeSeat)&&a.cafeSeat!==b.cafeSeat&&CAFE_SEATS[a.cafeSeat]&&CAFE_SEATS[b.cafeSeat]&&Math.hypot(a.x-CAFE_SEATS[a.cafeSeat].x,a.y-CAFE_SEATS[a.cafeSeat].y)<14&&Math.hypot(b.x-CAFE_SEATS[b.cafeSeat].x,b.y-CAFE_SEATS[b.cafeSeat].y)<14)||(a.action==='bench'&&b.action==='bench'&&a.phaseState==='staying'&&b.phaseState==='staying'&&a.benchSeat&&b.benchSeat&&a.benchSeat.bench===b.benchSeat.bench&&a.benchSeat.slot!==b.benchSeat.slot))&&chatClear(a,b);
   if(canChat&&nowStamp-relation.lastChatStamp>=120&&Math.random()<.06){
    relation.lastChatStamp=nowStamp;
    const gainFactors=relationGainFactors(relation);

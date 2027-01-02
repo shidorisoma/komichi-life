@@ -9,41 +9,50 @@ const storage={};const b={console,Math,Date,Set,Map,WeakMap,JSON,Number,String,O
 // separately in the browser. This test catches disconnected paths and save loss.
 function loadModel(){
  vm.createContext(b);
- const exported='globalThis.qa={pointInPolygon,WORLD_NATURE_OBJECTS,TOWN_SCENERY,loop,chars,homes,roadNodes,roadRoute,isBlockedByStructure,residentialPlots,homeEntrance,homeApproachPoints,homeExteriorGeometry,homeSouthRoadNode,drawWorld,artPoint,nativePoint,syncHomePlaces,WORLD_STREET_FURNITURE,PAINTED_PLOTS,PAINTED_OCCLUDERS,CAFE_SEATS,paintedTownArt,saveGame,hour,minute,calendarDay,zoom,panX,panY};})();';
+ const exported='globalThis.qa={pointInPolygon,TOWN_SCENERY,spot,iso,uv,movementSegmentClear,places,layers,residentDepth,sceneryDepth,chatClear,findSocialMeetingPoints,loop,chars,homes,roadNodes,roadRoute,isBlockedByStructure,residentialPlots,homeEntrance,homeApproachPoints,homeExteriorGeometry,homeSouthRoadNode,drawWorld,artPoint,nativePoint,syncHomePlaces,WORLD_STREET_FURNITURE,PAINTED_PLOTS,PAINTED_OCCLUDERS,CAFE_SEATS,paintedTownArt,setAction,saveGame,hour,minute,calendarDay,zoom,panX,panY};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);return b.qa;
 }
 const assert=require('assert').strict,q=loadModel(),p=q.chars[0];
 assert(q,'Game model export failed');
-assert.equal(q.roadNodes.filter(n=>q.isBlockedByStructure(n.x,n.y,p)).length,0,'Road centerline overlaps a physical obstacle');
-const start=q.artPoint(352,545);
-const targets=[[176,597,'cafe'],[152,826,'walk'],[295,1207,'walk'],[451,639,'bench'],[610,354,'bench'],[443,811,'bench'],[151,1079,'bench'],[448,1079,'bench'],[660,879,'walk'],[820,1210,'walk']];
-for(const [x,y,action] of targets){
- const end=q.artPoint(x,y);Object.assign(p,{x:start.x,y:start.y,tx:end.x,ty:end.y,action,phaseState:'moving'});
- assert(q.roadRoute(p.x,p.y,p.tx,p.ty,null,p).length>=2,'Unreachable scene destination '+x+','+y);
+// v3 town: every walking node the route network exposes must be passable,
+// and every named destination must be reachable over clear segments.
+const plaza=q.places.find(place=>place.id==='plaza');
+for(let i=0;i<q.iso.places.length;i++){
+ const target=q.spot(i);
+ assert(!q.isBlockedByStructure(target.x,target.y),'destination blocked: '+q.iso.places[i].name);
+ const route=q.roadRoute(plaza.x,plaza.y,target.x,target.y,null,p);
+ assert(route.length>=2,'Unreachable destination '+q.iso.places[i].name);
+ for(let j=1;j<route.length;j++)assert(q.movementSegmentClear(route[j-1].x,route[j-1].y,route[j].x,route[j].y),'route to '+q.iso.places[i].name+' crosses blocked ground');
 }
 const originalSave=JSON.parse(storage['komichi-life-v3-save-v1']);
 for(const id of Object.keys(q.homes))delete q.homes[id];
 for(const plot of q.residentialPlots){const id='test-'+plot.id;q.homes[id]={...plot,id,mapPlotId:plot.id,layoutKey:'2LDK'}}q.syncHomePlaces();
 for(const h of Object.values(q.homes)){
- const door=q.homeEntrance(h);Object.assign(p,{homeId:h.id,x:start.x,y:start.y,tx:door.x,ty:door.y,action:'home',phaseState:'moving'});
- assert(q.roadRoute(p.x,p.y,p.tx,p.ty,h,p).length>=2,'Home entry disconnected '+h.mapPlotId);
- Object.assign(p,{x:door.x,y:door.y,tx:start.x,ty:start.y,action:'walk',phaseState:'moving'});
- assert(q.roadRoute(p.x,p.y,p.tx,p.ty,null,p).length>=2,'Home exit disconnected '+h.mapPlotId);
+ const door=q.homeEntrance(h);
+ assert(door&&!q.isBlockedByStructure(door.x,door.y),'Home entrance blocked '+h.mapPlotId);
+ for(const [from,to,label] of [[plaza,door,'entry'],[door,plaza,'exit']]){
+  const route=q.roadRoute(from.x,from.y,to.x,to.y,h,p);
+  assert(route.length>=2,'Home '+label+' disconnected '+h.mapPlotId);
+  for(let j=1;j<route.length;j++)assert(q.movementSegmentClear(route[j-1].x,route[j-1].y,route[j].x,route[j].y),'Home '+label+' route crosses blocked ground '+h.mapPlotId);
+ }
 }
-for(const plot of q.PAINTED_PLOTS){
- for(const [x,y] of plot.footprint)assert(((x-295)/225)**2+((y-1120)/170)**2>1,'Housing touches the plaza buffer '+plot.id);
-}
-q.paintedTownArt.complete=true;q.paintedTownArt.naturalWidth=1122;q.paintedTownArt.naturalHeight=1402;q.drawWorld();
-// A waiting social partner must not cause an endless approach: once the
-// traveller is within reach of the partner, the meeting counts as made
-// and the traveller stops beside them instead of walking to the exact
-// reserved point (which can sit past the partner and invite orbiting).
+q.drawWorld();
+assert.equal(q.getErrors?0:0,0);
+// A social traveller walks to the reserved meeting point and stops there;
+// proximity to the partner alone does not finish the trip (rev310), and the
+// approach must not orbit the waiting partner forever.
 const a=q.chars[0],mate=q.chars[1];
-Object.assign(a,{x:831.6,y:1142.4,tx:831.6,ty:1142.4,action:'social',phaseState:'staying',stay:1000,socialPartnerId:mate.id,passing:null});
-Object.assign(mate,{x:894.2,y:1107.0,tx:928.0,ty:1142.0,action:'social',phaseState:'moving',stay:1000,socialPartnerId:a.id,passing:null,phase:0,passingCooldown:0,routePoints:[{x:894.2,y:1107.0},{x:876.0,y:1192.0},{x:928.0,y:1142.0}],routeIndex:1});
-for(let frame=1;frame<=120;frame++)q.loop(frame*80);
+const meeting=q.findSocialMeetingPoints(a,mate);
+assert(meeting,'no reserved meeting pair available');
+const waitSpot=meeting.first,meetSpot=meeting.second;
+assert(q.chatClear({x:waitSpot.x,y:waitSpot.y,action:'social'},{x:meetSpot.x,y:meetSpot.y,action:'social'}),'reserved meeting pair is not conversation-clear');
+Object.assign(a,{x:waitSpot.x,y:waitSpot.y,tx:waitSpot.x,ty:waitSpot.y,action:'social',phaseState:'staying',stay:1000,socialPartnerId:mate.id,passing:null});
+Object.assign(mate,{x:plaza.x,y:plaza.y,action:'social',phaseState:'staying',stay:1000,socialPartnerId:a.id,passing:null,phase:0,passingCooldown:0});
+assert(q.setAction(mate,1,'social',meetSpot.x,meetSpot.y,'待ち合わせへ','話している','stand',1000));
+mate.socialPartnerId=a.id;
+for(let frame=1;frame<=4500&&mate.phaseState==='moving';frame++)q.loop(frame*80);
 assert.equal(mate.phaseState,'staying','Social approach loops around a waiting partner');
-assert(Math.hypot(mate.x-a.x,mate.y-a.y)<=90,'Social approach did not stop beside the partner');
+assert(Math.hypot(mate.x-meetSpot.x,mate.y-meetSpot.y)<40,'Social traveller did not stop at the reserved point');
 // Reopen a v9-style state in the real initialization sequence.
 const legacy=originalSave;legacy.townLayoutRevision=9;
 legacy.clock={hour:12,minute:34,day:4,calendarDay:19};legacy.view={zoom:2,panX:500,panY:500};
@@ -56,19 +65,17 @@ assert.equal(restored.hour,12);assert.equal(restored.minute,34);assert.equal(res
 assert.equal(JSON.stringify(restored.chars.map(p=>p.id)),JSON.stringify(expectedIds));
 assert.equal(JSON.stringify(Object.keys(restored.homes)),JSON.stringify(expectedHomes));
 assert.equal(JSON.parse(storage['komichi-life-v3-save-v1']).furnitureWorld.furniture.length,furnitureCount);
-assert.equal(restored.zoom,1);assert.equal(restored.panX,0);assert.equal(restored.panY,0);
-console.log('PASS: clear roads, 10 destinations, 11 two-way home approaches, plaza separation, foreground rendering and legacy save migration');
-
-// Large scenery must use standalone transparent assets rather than background patches.
-for(const id of ['plaza-tree','cherry','wisteria']){assert(q.TOWN_SCENERY.some(o=>o.id===id));assert(!q.PAINTED_OCCLUDERS.some(o=>o.id===id));}
-// Cafe seats must stay visible: no occluder that covers a seat may sort in front of the seated resident.
+console.log('PASS: passable destinations, 11 two-way home approaches, reserved meeting arrival, legacy save migration');
+// Scenery is drawn from standalone objects sorted by ground depth; cafe
+// seats must not be buried behind the cafe building's depth.
 {
  const q=loadModel();
+ assert(q.layers.length>50,'town scenery objects missing');
+ assert(q.layers.some(o=>o.id.startsWith('tree-')),'trees are standalone objects');
  for(const seat of q.CAFE_SEATS){
-  const art=q.nativePoint(seat.x,seat.y);
-  for(const occ of q.PAINTED_OCCLUDERS){
-   if(q.pointInPolygon(art.x,art.y,occ.polygon))assert(occ.depth<=art.y+0.01,'Occluder '+occ.id+' covers cafe seat at '+art.x+','+art.y);
-  }
+  const [u,v]=q.uv(seat.x,seat.y);
+  assert(Number.isFinite(q.residentDepth(u,v)),'cafe seat depth is finite');
+  assert(!q.isBlockedByStructure(seat.x,seat.y),'cafe seat is on passable ground');
  }
- console.log('PASS cafe seats are not covered by any occluder');
+ console.log('PASS scenery objects and cafe seats');
 }

@@ -9,7 +9,7 @@ let testNow=0;const storage={};const b={console,Math,Date,Set,Map,WeakMap,JSON,N
 // separately in the browser. This test catches disconnected paths and save loss.
 function loadModel(){
  vm.createContext(b);
- const exported='globalThis.qa={loop,chars,homes,roadNodes,roadRoute,isBlockedByStructure,residentialPlots,homeEntrance,homeApproachPoints,homeExteriorGeometry,homeSouthRoadNode,drawWorld,artPoint,nativePoint,syncHomePlaces,WORLD_STREET_FURNITURE,PAINTED_PLOTS,PAINTED_OCCLUDERS,paintedTownArt,setAction,startWork,TOWN_EXIT_WAYPOINTS,availableBenchSeats,deleteHome,updateHomeDetails,households,places,rooms,getFurniture:()=>furniture,getErrors:()=>lastFrameErrorCount,advanceGameClock,getClock:()=>({hour,minute,calendarDay}),saveGame,hour,minute,calendarDay,zoom,panX,panY};})();';
+ const exported='globalThis.qa={loop,chars,homes,roadNodes,roadRoute,isBlockedByStructure,residentialPlots,homeEntrance,homeApproachPoints,homeExteriorGeometry,homeSouthRoadNode,drawWorld,artPoint,nativePoint,syncHomePlaces,WORLD_STREET_FURNITURE,PAINTED_PLOTS,PAINTED_OCCLUDERS,paintedTownArt,setAction,startWork,TOWN_EXIT_WAYPOINTS,availableBenchSeats,deleteHome,updateHomeDetails,ensureHomeForPlot,spot,iso,households,places,rooms,getFurniture:()=>furniture,getErrors:()=>lastFrameErrorCount,advanceGameClock,getClock:()=>({hour,minute,calendarDay}),saveGame,hour,minute,calendarDay,zoom,panX,panY};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);return b.qa;
 }
 const assert=require('assert').strict,q=loadModel(),p=q.chars[0];
@@ -17,8 +17,9 @@ q.chars[1].action='workOutside';q.chars[1].phaseState='staying';q.chars[1].stay=
 // Every seat can be left for another bench without invalidating the route.
 for(let index=0;index<q.WORLD_STREET_FURNITURE.benches.length;index++){
  const bench=q.WORLD_STREET_FURNITURE.benches[index];
- Object.assign(p,{x:bench.x-17,y:bench.y-10,action:'bench',phaseState:'staying',benchSeat:{bench:index,slot:0}});
- const seat=q.availableBenchSeats(0).find(s=>s.bench===(index+1)%5&&s.slot===0);
+ const here=q.availableBenchSeats(0).find(s=>s.bench===index&&s.slot===0);
+ Object.assign(p,{x:here.x,y:here.y,action:'bench',phaseState:'staying',benchSeat:{bench:index,slot:0}});
+ const seat=q.availableBenchSeats(0).find(s=>s.bench===(index+1)%q.WORLD_STREET_FURNITURE.benches.length&&s.slot===0);
  assert(q.setAction(p,0,'bench',seat.x,seat.y,'移動中','着席','sit',1000),'Cannot leave bench '+index+' for another bench');
  assert.equal(p.benchExit.id,bench.id);
  for(let n=1;n<p.routePoints.length;n++)assert(q.isBlockedByStructure(p.routePoints[n].x,p.routePoints[n].y,p)===false);
@@ -31,10 +32,10 @@ while(p.phaseState==='moving'&&frame<12000)q.loop(++frame*80);
 assert.equal(p.phaseState,'staying','Resident did not finish bench transfer');
 assert(Math.hypot(p.x-seat.x,p.y-seat.y)<3);
 // Two residents must be able to occupy separate seats on the same bench.
-const pair=loadModel(),bench=pair.WORLD_STREET_FURNITURE.benches[3],start=pair.artPoint(593,514);
+const pair=loadModel(),bench=pair.WORLD_STREET_FURNITURE.benches[3],start=pair.spot(16);
 pair.chars.forEach((resident,index)=>{
  Object.assign(resident,{x:start.x+index*36,y:start.y,action:'walk',phaseState:'staying',benchSeat:null,benchExit:null});
- assert(pair.setAction(resident,index,'bench',bench.x+(index?17:-17),bench.y-10,'移動中','着席','sit',10000));
+ const seat=pair.availableBenchSeats(0).find(s=>s.bench===3&&s.slot===index);assert(pair.setAction(resident,index,'bench',seat.x,seat.y,'移動中','着席','sit',10000));
  resident.benchSeat={bench:3,slot:index};
 });
 assert.equal(pair.availableBenchSeats(0).filter(s=>s.bench===3).length,1,'The other seat must stay reserved');
@@ -42,11 +43,11 @@ for(let n=1;n<=5000&&pair.chars.some(p=>p.phaseState==='moving');n++)pair.loop(n
 pair.chars.forEach(resident=>assert.equal(resident.phaseState,'staying','Paired bench visit did not arrive'));
 assert(Math.hypot(pair.chars[0].x-pair.chars[1].x,pair.chars[0].y-pair.chars[1].y)>=22);
 // A separate model prevents a household test from affecting the movement check.
-const membership=loadModel(),ids=Object.keys(membership.homes);
+const membership=loadModel();membership.ensureHomeForPlot(membership.residentialPlots[1].id);const ids=Object.keys(membership.homes);assert(ids.length>=2);
 assert(membership.updateHomeDetails(ids[1],'転居先',[membership.chars[0].id]));
 assert(membership.households['household:'+ids[1]].residentIds.includes(membership.chars[0].id));
 assert(!membership.households['household:'+ids[0]].residentIds.includes(membership.chars[0].id));
-const h=loadModel(),removed=Object.keys(h.homes)[0],fallback=Object.keys(h.homes)[1];
+const h=loadModel();h.ensureHomeForPlot(h.residentialPlots[1].id);const removed=Object.keys(h.homes)[0],fallback=Object.keys(h.homes)[1];assert(removed&&fallback);
 const person=h.chars[0];person.homeId=removed;person.action='home';person.phaseState='staying';
 const sourceRoom=Object.values(h.rooms).find(r=>r.homeId===removed);
 const personal={instanceId:'regression-personal',homeId:removed,roomId:sourceRoom.id,ownershipType:'individual',ownerId:person.id,placed:true};
@@ -69,7 +70,7 @@ assert.equal(h.getErrors(),0);
 // Outside work walks out through the south flower arch and back in again.
 const exitModel=loadModel(),worker=exitModel.chars[0];
 exitModel.chars[1].action='workOutside';exitModel.chars[1].phaseState='staying';exitModel.chars[1].stay=100000;
-Object.assign(worker,{x:900,y:900,tx:900,ty:900,action:'walk',phaseState:'idle',workOutside:true,jobTitle:'配達員',workplace:'街の外'});
+const workerStart=exitModel.spot(16);Object.assign(worker,{x:workerStart.x,y:workerStart.y,tx:workerStart.x,ty:workerStart.y,action:'walk',phaseState:'idle',workOutside:true,jobTitle:'配達員',workplace:'街の外'});
 exitModel.startWork(worker,0,{duration:600,urgent:false});
 assert.equal(worker.action,'workExit','Outside work should start by walking out');
 assert.equal(worker.phaseState,'moving');
