@@ -3889,18 +3889,44 @@ function hobbyChoicesFor(p){
 function specialNoteWakeRule(p,other=null){
  const note=String(p.specialNotes||'');
  if(!note)return false;
- const wake=/夜でも起きる|夜中でも起きる|深夜でも起きる|睡眠より.{0,8}優先/.test(note);
- if(!wake)return false;
- const named=chars.filter(q=>q.id!==p.id&&note.includes(q.name));
- if(!named.length)return /誰か|相手|誘われたら|誘いがあれば/.test(note)&&!!other;
- return named.some(q=>(!other||q.id===other.id)&&(!other||isSocialBusy(q)||q.phaseState==='moving'||q.phaseState==='staying'));
+ if(!other||other.id===p.id)return false;
+ // Interpret the waking rule, not an unrelated name elsewhere in the notes.
+ // A removed or renamed named inviter must not turn into an everyone rule.
+ const clauses=note.split(/[。！？\n]+/);
+ for(const clause of clauses){
+  const wake=/夜でも起きる|夜中でも起きる|深夜でも起きる|睡眠より.{0,8}優先|誘.{0,24}(?:起きる|目を覚ます)/.test(clause);
+  if(!wake)continue;
+  const named=chars.filter(q=>q.id!==p.id&&q.name&&clause.includes(q.name));
+  // Prefer names directly attached to an invitation, so overlapping names
+  // (e.g. 夜 and 夜玖) and names in unrelated words do not both match.
+  const direct=named.filter(q=>['の誘','に誘','が誘','から誘','からの誘','に呼','から呼','が呼'].some(t=>clause.includes(q.name+t)));
+  if(direct.length){if(direct.some(q=>q.id===other.id))return true;continue}
+  // Backward-compatible named wake rules without an explicit invite phrase.
+  if(!/誘|呼/.test(clause)&&named.length){
+   const longest=named.filter(q=>!named.some(n=>n.id!==q.id&&n.name.includes(q.name)&&n.name.length>q.name.length));
+   if(longest.some(q=>q.id===other.id))return true;
+  }
+  if(/誰か(?:に|が|から(?:の)?)誘|相手(?:に|が|から(?:の)?|の)誘/.test(clause))return true;
+ }
+ return false;
 }
+ function socialMoodGain(p,partner,kind){
+  const relation=relationshipFor(p,partner);
+  const status=String(relation?.status||'知り合い');
+  const sociability=Math.max(0,Math.min(100,Number.isFinite(p.sociability)?p.sociability:50));
+  let gain;
+  if(status.includes('恋人'))gain=4;
+  else if(status.includes('親友'))gain=2;
+  else if(status.includes('友人'))gain=1;
+  else gain=sociability<=20?0:1; // 知り合い・家族: 毎分回復と同じく社交性20以下はゼロ
+  return kind==='chat'?gain/2:gain;
+ }
  function finishSocialPair(p,i){
   const partner=p.socialPartnerId?residentById(p.socialPartnerId):null;
   const paired=partner&&partner.action==='social'&&partner.socialPartnerId===p.id;
   const members=paired?[p,partner]:[p];
   if(paired){
-   members.forEach(q=>{q.needs.mood=Math.min(100,(q.needs?.mood??80)+2)});
+   members.forEach(q=>{q.needs.mood=Math.min(100,(q.needs?.mood??80)+socialMoodGain(q,q===p?partner:p,'finish'))});
    const relation=relationshipFor(p,partner);
    if(relation){
     const gainFactors=relationGainFactors(relation);
@@ -4035,7 +4061,7 @@ function chooseRoutine(p,i){
  }
  const workPlan=workPlanFor(p);
   if(workPlan&&p.priorityStyle==='work'){startWork(p,i,workPlan);return}
-  if(isResidentSleepTime(p)&&!specialNoteWakeRule(p)){const household=householdForResident(p);const home=getPlace(household.homeId);const partner=household.partner;const partnerSleeping=partner&&partner.action==='sleep'&&partner.phaseState==='staying';const offset=partner?(p.id<partner.id?-12:12):((i%2)*14-7);const sleepX=home.x+offset;const sleepY=home.y+48+(partner?0:(i%3)*5);const stayText=partnerSleeping?partner.name+'と一緒に眠っている':'家で眠っている';setAction(p,i,'sleep',sleepX,sleepY,'家へ帰っている',stayText,'sit',55+Math.random()*15);return}
+  if(isResidentSleepTime(p)){const household=householdForResident(p);const home=getPlace(household.homeId);const partner=household.partner;const partnerSleeping=partner&&partner.action==='sleep'&&partner.phaseState==='staying';const offset=partner?(p.id<partner.id?-12:12):((i%2)*14-7);const sleepX=home.x+offset;const sleepY=home.y+48+(partner?0:(i%3)*5);const stayText=partnerSleeping?partner.name+'と一緒に眠っている':'家で眠っている';setAction(p,i,'sleep',sleepX,sleepY,'家へ帰っている',stayText,'sit',55+Math.random()*15);return}
  if(sharedGoal&&cafeOpen()){
   const goalPairIds=sharedGoalPairId?(relationships[sharedGoalPairId]?.residentIds||[]):['nagisumi','yaku'];
   const seat=goalPairIds.indexOf(p.id);
@@ -4145,7 +4171,7 @@ function arrive(p,i){
 
 }
 function relationshipThresholds(a,b){
- const minSoc=Math.min(Number(a.sociability)||50,Number(b.sociability)||50);
+ const minSoc=Math.min(Number.isFinite(a.sociability)?a.sociability:50,Number.isFinite(b.sociability)?b.sociability:50);
  const bonus=minSoc<50?Math.round((50-minSoc)*0.6):0;
  return {friend:50+bonus,best:80+Math.ceil(bonus/2)};
 }
@@ -4240,7 +4266,7 @@ function findSocialMeetingPoints(a,b,avoid){
  return null
 }
 
-function startSocialVisit(a,b,r,initiator,forcedScene=null){
+function startSocialVisit(a,b,r,initiator,forcedScene=null,autonomous=true){
  const meeting=findSocialMeetingPoints(a,b);
  if(!meeting)return false;
  const sharedHome=!!(a.homeId&&a.homeId===b.homeId);
@@ -4256,8 +4282,8 @@ function startSocialVisit(a,b,r,initiator,forcedScene=null){
   {match:/^(walk|photography|gardening|fishing)$/,text:'街や自然の楽しみ方について話している',diary:'街や自然の楽しみ方について話した'}
  ];
  const sharedScene=sharedHobby?scenes.find(x=>x.match.test(sharedHobby.kind)):null;
- const sociability=((Number(a.sociability)||50)+(Number(b.sociability)||50))/2;
- const curiosity=((Number(a.curiosity)||50)+(Number(b.curiosity)||50))/2;
+ const sociability=((Number.isFinite(a.sociability)?a.sociability:50)+(Number.isFinite(b.sociability)?b.sociability:50))/2;
+ const curiosity=((Number.isFinite(a.curiosity)?a.curiosity:50)+(Number.isFinite(b.curiosity)?b.curiosity:50))/2;
  const status=String(r.status||'');
  const relationshipScene=status.includes('恋人')
   ?{text:'ふたりだけの時間を楽しみながら、親しげに話している',diary:'ふたりだけの時間を楽しみ、親しげに話した'}
@@ -4300,9 +4326,11 @@ function startSocialVisit(a,b,r,initiator,forcedScene=null){
  r.lastSocialVisitStamp=stamp;
  a.lastSocialStamp=stamp;b.lastSocialStamp=stamp;
  initiator.lastInitiatedSocialStamp=stamp;
- const pairId=r.id;
- sameSocialPairCount=lastSocialPairId===pairId?sameSocialPairCount+1:1;
- lastSocialPairId=pairId;
+ if(autonomous){
+  const pairId=r.id;
+  sameSocialPairCount=lastSocialPairId===pairId?sameSocialPairCount+1:1;
+  lastSocialPairId=pairId;
+ }
  addDiary(a.name+'と'+b.name+'が'+(weatherDiary?weatherDiary+'、':'')+scene.diary+'。');
  if(sharedHobby){
   const memoryId='shared_hobby_'+encodeURIComponent(r.id)+'_'+encodeURIComponent(sharedHobby.kind);
@@ -4316,7 +4344,7 @@ function scheduleSocialVisits(nowStamp){
   const sociability=Math.max(0,Math.min(100,Number.isFinite(p.sociability)?p.sociability:50));
   const mood=Math.max(20,Math.min(100,p.needs?.mood??80));
   const cooldown=(300-sociability*2.1)*(1.3-mood/250);
-  return isOutdoorResident(p)&&!isSocialBusy(p)&&(!isSleeping(p)||specialNoteWakeRule(p))&&nowStamp-(Number.isFinite(p.lastInitiatedSocialStamp)?p.lastInitiatedSocialStamp:-1)>=cooldown;
+  return isOutdoorResident(p)&&!isSocialBusy(p)&&!isSleeping(p)&&nowStamp-(Number.isFinite(p.lastInitiatedSocialStamp)?p.lastInitiatedSocialStamp:-1)>=cooldown;
  });
  if(!available.length)return;
  const initiatorWeights=available.map(p=>{const mood=Math.max(20,Math.min(100,p.needs?.mood??80));return {p,weight:(.15+Math.pow((p.sociability??50)/100,1.7)*4)*(.45+mood/100)*(p.priorityStyle==='relationships'?1.8:1)}});
@@ -4325,10 +4353,11 @@ function scheduleSocialVisits(nowStamp){
  for(const item of initiatorWeights){roll-=item.weight;if(roll<=0){initiator=item.p;break}}
  const candidates=[];
  for(const other of chars){
-  if(other===initiator||!isOutdoorResident(other)||isSocialBusy(other)||(isSleeping(other)&&!specialNoteWakeRule(other,initiator)))continue;
+  const wakeInvite=isSleeping(other)&&specialNoteWakeRule(other,initiator);
+  if(other===initiator||isSocialBusy(other)||(!isOutdoorResident(other)&&!wakeInvite)||(isSleeping(other)&&!wakeInvite))continue;
   const r=relationshipFor(initiator,other);if(!r||nowStamp-r.lastSocialVisitStamp<75)continue;
   const samePair=r.id===lastSocialPairId;
-  if(samePair&&sameSocialPairCount>=3&&String(r.status||'').includes('恋人'))continue;
+  const loverStreak=samePair&&sameSocialPairCount>=3&&String(r.status||'').includes('恋人');
   const need=Math.min(1,Math.hypot(initiator.x-other.x,initiator.y-other.y)/650);
   const otherMood=Math.max(20,Math.min(100,other.needs?.mood??80));
   const invitationFactor=(1+(100-(other.sociability??50))/250)*(.9+(100-otherMood)/500);
@@ -4339,12 +4368,33 @@ function scheduleSocialVisits(nowStamp){
   const repeatFactor=samePair?.55:1;
   const stanceFactor=(STANCE_FACTORS[stanceToward(r,initiator.id)]||STANCE_FACTORS.normal).approach;
   const instructionFactor=r.instructionKind==='together'?3:r.instructionKind==='distance'?.12:r.instructionKind==='date'?1.25:1;
-  candidates.push({other,r,weight:relationshipPriority(r)*(0.8+need*.5)*invitationFactor*sharedHobbyBoost*sameHomeBoost*repeatFactor*(other.priorityStyle==='relationships'?1.45:1)*stanceFactor*instructionFactor});
+  candidates.push({other,r,loverStreak,weight:relationshipPriority(r)*(0.8+need*.5)*invitationFactor*sharedHobbyBoost*sameHomeBoost*repeatFactor*(other.priorityStyle==='relationships'?1.45:1)*stanceFactor*instructionFactor});
  }
  if(!candidates.length)return;
- const total=candidates.reduce((n,x)=>n+x.weight,0);
+ let pool=candidates;
+ if(pool.some(c=>c.loverStreak)){
+  const others=pool.filter(c=>!c.loverStreak);
+  if(others.length)pool=others; // after three in a row, other pairs go first
+  else{
+   // No other pair: lift the pause after a social-cooldown-scale wait
+   // (240 game minutes) with normal activity in between, never ban forever.
+   const c=pool[0];
+   const waited=nowStamp-(Number.isFinite(c.r.lastSocialVisitStamp)?c.r.lastSocialVisitStamp:-1000000)>=240;
+   const normalActivity=[initiator,c.other].some(p=>p.action!=='social'&&(p.phaseState==='staying'||p.phaseState==='moving'));
+   if(!waited||!normalActivity)return;
+  }
+ }
+ const total=pool.reduce((n,x)=>n+x.weight,0);
  let pick=Math.random()*total;
- for(const candidate of candidates){pick-=candidate.weight;if(pick<=0){startSocialVisit(initiator,candidate.other,candidate.r,initiator);return}}
+ for(const candidate of pool){
+  pick-=candidate.weight;
+  if(pick<=0){
+   // A successful post-pause invitation begins a new streak of three;
+   // a failed attempt must not reset the streak.
+   if(startSocialVisit(initiator,candidate.other,candidate.r,initiator)&&candidate.loverStreak)sameSocialPairCount=1;
+   return
+  }
+ }
 }
 function socialMoodRecoveryRate(p){
  const partner=chars.find(other=>other.id===p.socialPartnerId&&other.socialPartnerId===p.id&&isOutdoorResident(other)&&isOutdoorResident(p)&&other.action==='social'&&other.phaseState==='staying'&&Math.hypot(other.x-p.x,other.y-p.y)<115);
@@ -4416,7 +4466,7 @@ function tryExecutePairInstruction(nowStamp){
   scene={text:'プレゼントを渡して、嬉しそうに話している',diary:'プレゼントを渡して、嬉しそうに話した'};
  }
  if(!scene)return false;
- const started=startSocialVisit(a,b,rel,a,scene);
+ const started=startSocialVisit(a,b,rel,a,scene,false);
  if(!started)return false;
  rel.pendingInstruction='';rel.pendingStamp=-1;
  if(gift){
@@ -4530,7 +4580,7 @@ function tickLife(){
    relation.affection=Math.min(100,relation.affection+.5*gainFactors.affection);
    relation.trust=Math.min(100,relation.trust+.4);
    relation.intimacy=Math.min(100,relation.intimacy+.6*gainFactors.intimacy);
-   a.needs.mood=Math.min(100,(a.needs?.mood??80)+2);b.needs.mood=Math.min(100,(b.needs?.mood??80)+2);
+   a.needs.mood=Math.min(100,(a.needs?.mood??80)+socialMoodGain(a,b,'chat'));b.needs.mood=Math.min(100,(b.needs?.mood??80)+socialMoodGain(b,a,'chat'));
    const pairNames=a.name+'と'+b.name;
    const chatLine=a.action==='cafe'&&b.action==='cafe'?'喫茶店で少し話をした':a.action==='flowers'&&b.action==='flowers'?'花を眺めながら少し話をした':a.action==='bench'&&b.action==='bench'?'ベンチで少し話をした':['立ち話をした','少し話をした','近況を話した','言葉を交わした'][(Math.random()*4)|0];
    addDiary(pairNames+'が'+chatLine+'。');

@@ -6,7 +6,7 @@ const storage={};const b={console:{...console,warn:noop},Math,Date,Set,Map,WeakM
 function loadModel(){
  for(const key of Object.keys(storage))delete storage[key];
  vm.createContext(b);
- const exported='globalThis.qa={chars,addResident,buyFurniture,moveFurniture,canResidentUseFurniture,getFurniture:()=>furniture,furnitureCatalog,relationshipFor,evaluateRelationshipPromotions,relationshipThresholds,addDiary,residentDiaryHtml,startSocialVisit,tryReplanSocialVisit,cancelSocialVisit,PAINTED_WALK_SPOTS,paintedTownArt,householdForResident,parsePairInstruction,relationTypeStances,stanceToward,relationGainFactors,typeSceneFor,RELATION_TYPE_OPTIONS,tickLife,tryAutoTreat,availableBenchSeats,spot,chatClear,getCafeSeats:()=>CAFE_SEATS,completeWork,getTreat:()=>({by:sharedGoalTreatBy,mode:sharedGoalTreatMode}),setDay:v=>{calendarDay=v},getSharedGoal:()=>({goal:sharedGoal,pairId:sharedGoalPairId,kind:sharedGoalKind}),getCafeSeats:()=>CAFE_SEATS,getMemories:()=>memories,getRelationships:()=>relationships,setClock:(h,m)=>{hour=h;minute=m},getDiary:()=>diary};})();';
+ const exported='globalThis.qa={chars,addResident,buyFurniture,moveFurniture,canResidentUseFurniture,getFurniture:()=>furniture,furnitureCatalog,relationshipFor,evaluateRelationshipPromotions,relationshipThresholds,addDiary,residentDiaryHtml,startSocialVisit,tryReplanSocialVisit,cancelSocialVisit,PAINTED_WALK_SPOTS,paintedTownArt,householdForResident,parsePairInstruction,relationTypeStances,stanceToward,relationGainFactors,typeSceneFor,RELATION_TYPE_OPTIONS,tickLife,tryAutoTreat,availableBenchSeats,spot,chatClear,getCafeSeats:()=>CAFE_SEATS,completeWork,getTreat:()=>({by:sharedGoalTreatBy,mode:sharedGoalTreatMode}),setDay:v=>{calendarDay=v},getSharedGoal:()=>({goal:sharedGoal,pairId:sharedGoalPairId,kind:sharedGoalKind}),getCafeSeats:()=>CAFE_SEATS,getMemories:()=>memories,getRelationships:()=>relationships,setClock:(h,m)=>{hour=h;minute=m},getDiary:()=>diary,finishSocialPair,scheduleSocialVisits,chooseRoutine,specialNoteWakeRule,sleepWindowFor,setSocialStreak:(id,n)=>{lastSocialPairId=id;sameSocialPairCount=n},getSocialStreak:()=>({id:lastSocialPairId,count:sameSocialPairCount})};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);b.qa.paintedTownArt.complete=true;b.qa.paintedTownArt.naturalWidth=1122;b.qa.paintedTownArt.naturalHeight=1402;return b.qa;
 }
 const assert=require('assert').strict;let failures=0;
@@ -218,11 +218,13 @@ test('rendezvous log lines do not narrate the rendezvous itself',()=>{
 test('a flower gift instruction is executed once when the pair is free',()=>{
  const q=loadModel(),[a,b]=q.chars,r=q.relationshipFor(a,b);
  r.pendingInstruction='gift-flower';r.pendingStamp=600;
+ q.setSocialStreak(r.id,3);
  const before=r.affection;
  q.setClock(10,0);
  for(let i=0;i<10&&r.pendingInstruction;i++)q.tickLife();
  assert.equal(r.pendingInstruction,'','the one-shot is consumed');
  assert.equal(a.action,'social','the pair meets for the handover');
+ assert.equal(q.getSocialStreak().count,3,'manual gift does not change the autonomous streak');
  assert(q.getDiary().some(d=>d.text.includes('花束をプレゼントした')),'the gift is logged');
  assert(r.affection>before,'affection rises');
  assert(q.getMemories().some(m=>m.pairId===r.id&&m.title==='プレゼント'),'a memory is recorded');
@@ -366,5 +368,136 @@ test('makanai feeds the resident when work completes',()=>{
  assert.equal(p.money,before+1000);
  assert(q.getDiary().some(d=>d.text.includes('まかない')),'makanai is logged');
 });
+
+// --- Phase2 behavior: mood gains from social time follow the relationship
+// and the resident's own sociability. A low-sociability acquaintance chat
+// must not lift mood at all; closer relationships lift it more.
+test('social finish mood gain follows relationship and sociability',()=>{
+ const cases=[
+  ['知り合い',10,0],['知り合い',0,0],['知り合い',50,1],
+  ['友人',50,1],['親友',50,2],['恋人',50,4],
+  ['家族',10,0],['家族',50,1],
+ ];
+ for(const [status,soc,expected] of cases){
+  const q=loadModel(),[a,b]=q.chars,r=q.relationshipFor(a,b);
+  q.setClock(10,0);r.status=status;
+  a.sociability=soc;b.sociability=soc;
+  a.needs={energy:90,hunger:90,mood:50};b.needs={energy:90,hunger:90,mood:50};
+  a.action='social';b.action='social';a.phaseState='staying';b.phaseState='staying';
+  a.socialPartnerId=b.id;b.socialPartnerId=a.id;
+  q.finishSocialPair(a,0);
+  assert.equal(a.needs.mood,50+expected,status+' soc='+soc+' finish gain');
+  assert.equal(b.needs.mood,50+expected,status+' soc='+soc+' finish gain (partner)');
+ }
+});
+test('incidental chat mood gain follows relationship and sociability',()=>{
+ const run=(status,soc)=>{
+  const q=loadModel(),[a,b]=q.chars,r=q.relationshipFor(a,b);
+  q.setClock(10,1);r.status=status;r.lastChatStamp=-1;
+  const seats=[0,1].map(slot=>q.availableBenchSeats(0).find(s=>s.bench===0&&s.slot===slot));
+  a.x=seats[0].x;a.y=seats[0].y;b.x=seats[1].x;b.y=seats[1].y;
+  a.phaseState='staying';b.phaseState='staying';a.action='bench';b.action='bench';
+  a.benchSeat={bench:0,slot:0};b.benchSeat={bench:0,slot:1};a.money=0;b.money=0;
+  a.sociability=soc;b.sociability=soc;
+  a.needs={energy:90,hunger:90,mood:50};b.needs={energy:90,hunger:90,mood:50};
+  a.lastInitiatedSocialStamp=601;b.lastInitiatedSocialStamp=601;
+  const orig=Math.random;Math.random=()=>0;
+  try{q.tickLife()}finally{Math.random=orig}
+  assert(q.getDiary().some(d=>d.text.startsWith(a.name+'と'+b.name+'が')&&d.text.includes('話をした')),'chat happened for '+status);
+  return a.needs.mood-50;
+ };
+ assert(run('知り合い',10)<0.2,'low-sociability acquaintance chat gives no mood gain');
+ assert(run('知り合い',50)>0.3&&run('知り合い',50)<1,'acquaintance chat gives a small gain');
+ assert(run('恋人',50)>1.5,'lover chat gives a large gain');
+});
+test('lover invitations pause after three in a row but are not banned forever',()=>{
+ const q=loadModel(),[a,b]=q.chars,r=q.relationshipFor(a,b);
+ q.setDay(1);q.setClock(10,0);const stamp=1440+600;
+ r.status='恋人';r.lastSocialVisitStamp=stamp-100;
+ q.setSocialStreak(r.id,3);
+ for(const p of [a,b]){p.action='walk';p.phaseState='staying';p.lastInitiatedSocialStamp=-1000;p.needs={energy:90,hunger:90,mood:80}}
+ q.scheduleSocialVisits(stamp);
+ assert(a.action!=='social'&&b.action!=='social','fourth consecutive lover invitation is suppressed');
+ // No other pair exists: after a social-cooldown-scale wait with normal
+ // activity in between, the pair may meet again.
+ r.lastSocialVisitStamp=stamp-241;
+ q.scheduleSocialVisits(stamp);
+ assert(a.action==='social'&&b.action==='social','lover pair is released after the wait, not banned forever');
+ assert.equal(q.getSocialStreak().count,1,'after the pause the next successful invitation begins a new streak');
+});
+test('after three lover meetings another pair is preferred',()=>{
+ const q=loadModel(),[a,b]=q.chars,r=q.relationshipFor(a,b);
+ const c=q.addResident({name:'第三者',hobbies:'',workStyle:'none'});
+ q.setDay(1);q.setClock(10,0);const stamp=1440+600;
+ r.status='恋人';r.lastSocialVisitStamp=stamp-1000;
+ q.setSocialStreak(r.id,3);
+ for(const p of q.chars){p.action='walk';p.phaseState='staying';p.lastInitiatedSocialStamp=-1000;p.needs={energy:90,hunger:90,mood:80}}
+ for(const rel of Object.values(q.getRelationships()))rel.lastSocialVisitStamp=stamp-1000;
+ const orig=Math.random;Math.random=()=>0;
+ try{q.scheduleSocialVisits(stamp)}finally{Math.random=orig}
+ const social=q.chars.filter(p=>p.action==='social');
+ assert.equal(social.length,2,'some pair still meets');
+ assert(!(social.includes(a)&&social.includes(b)),'the three-in-a-row lover pair is not chosen again while another pair exists');
+});
+test('a sleeper wakes only for an actual invitation named in their special notes',()=>{
+ const setup=()=>{
+  const q=loadModel(),[a,b]=q.chars,r=q.relationshipFor(a,b);
+  q.setDay(1);q.setClock(23,30);const stamp=1440+1410;
+  a.specialNotes='夜玖の誘いなら夜でも起きる';b.specialNotes='';
+  a.action='sleep';a.phaseState='staying';
+  b.action='walk';b.phaseState='staying';
+  for(const p of [a,b]){p.lastInitiatedSocialStamp=-1000;p.needs={energy:90,hunger:90,mood:80}}
+  r.lastSocialVisitStamp=stamp-1000;
+  return {q,a,b,r,stamp};
+ };
+ { // The named inviter actually invites: the sleeper wakes and meets.
+  const {q,a,b,stamp}=setup();
+  q.scheduleSocialVisits(stamp);
+  assert.equal(a.action,'social','named invitation wakes the sleeper');
+  assert.equal(b.action,'social');
+ }
+ { // The named person merely being awake must not wake the sleeper.
+  const {q,a}=setup();
+  q.chooseRoutine(a,0);
+  assert.equal(a.action,'sleep','partner awake alone does not wake the sleeper');
+ }
+ { // A third party's invitation must not wake the sleeper.
+  const {q,a,b,stamp}=setup();
+  const c=q.addResident({name:'第三者',hobbies:'',workStyle:'none'});
+  b.action='workInside';b.phaseState='staying';
+  c.action='walk';c.phaseState='staying';c.lastInitiatedSocialStamp=-1000;c.needs={energy:90,hunger:90,mood:80};
+  for(const rel of Object.values(q.getRelationships()))rel.lastSocialVisitStamp=stamp-1000;
+  const orig=Math.random;Math.random=()=>0;
+  try{for(let i=0;i<20;i++)q.scheduleSocialVisits(stamp)}finally{Math.random=orig}
+  assert.equal(a.action,'sleep','third-party invitation does not wake the sleeper');
+ }
+ { // Reverse direction: no note on the other sleeper, no waking.
+  const {q,a,b,stamp}=setup();
+  a.action='walk';a.phaseState='staying';
+  b.action='sleep';b.phaseState='staying';
+  q.scheduleSocialVisits(stamp);
+  assert.equal(b.action,'sleep','reverse direction does not wake');
+ }
+});
+test('wake notes never become a blanket invitation after a named resident disappears',()=>{
+ const q=loadModel(),[a,b]=q.chars,c=q.addResident({name:'夜',hobbies:'',workStyle:'none'});
+ a.specialNotes='夜玖に誘われたら起きる';
+ assert(q.specialNoteWakeRule(a,b),'natural named invitation note is recognized');
+ assert(!q.specialNoteWakeRule(a,c),'shorter overlapping name cannot wake sleeper');
+ b.name='改名済み';
+ assert(!q.specialNoteWakeRule(a,c),'missing named inviter does not permit third parties');
+ a.specialNotes='誰かに誘われたら夜でも起きる';
+ assert(q.specialNoteWakeRule(a,c),'explicitly generic rule remains available');
+ a.specialNotes='夜玖の誘いなら夜でも起きる。夜が好き';
+ assert(!q.specialNoteWakeRule(a,c),'unrelated name outside waking clause does not grant invitation');
+});
+test('sleep windows and zero sociability keep their meaning',()=>{
+ const q=loadModel(),[a,b]=q.chars;
+ const win=r=>{const w=q.sleepWindowFor({lifeRhythm:r});return w.bed+'-'+w.wake};
+ assert.equal(win('morning'),'21-5');assert.equal(win('normal'),'22-6');assert.equal(win('night'),'2-10');
+ a.sociability=0;b.sociability=50;
+ assert.equal(q.relationshipThresholds(a,b).friend,80,'sociability 0 is not treated as 50');
+});
+
 
 process.exitCode=failures?1:0;
