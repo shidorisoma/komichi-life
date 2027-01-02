@@ -282,6 +282,49 @@ test('nearby residents sometimes actually talk, and only then it counts',()=>{
  }finally{Math.random=orig}
 });
 
+// The cafe speaking-distance exception (seats are ~121px apart, beyond the
+// 62px chat range) must only apply to two residents actually seated in two
+// different valid cafe seats. Same seat, unassigned/invalid seat, not yet
+// seated, or working must not chat across the cafe.
+test('cafe chat exception requires two different valid occupied seats',()=>{
+ const q=loadModel(),[a,b]=q.chars,r=q.relationshipFor(a,b);
+ q.setClock(10,0);
+ const cafeSeats=q.getCafeSeats();
+ assert.equal(cafeSeats.length,2);
+ assert(Math.hypot(cafeSeats[0].x-cafeSeats[1].x,cafeSeats[0].y-cafeSeats[1].y)>=62,'cafe seats really are beyond normal chat range');
+ const chats=()=>q.getDiary().filter(d=>d.text.startsWith(a.name+'と'+b.name+'が')&&d.text.includes('話をした'));
+ const orig=Math.random;Math.random=()=>0;
+ try{
+  const setupPair=(mutate)=>{
+   a.x=cafeSeats[0].x;a.y=cafeSeats[0].y;b.x=cafeSeats[1].x;b.y=cafeSeats[1].y;
+   a.phaseState='staying';b.phaseState='staying';a.action='cafe';b.action='cafe';
+   a.cafeSeat=0;b.cafeSeat=1;a.benchSeat=null;b.benchSeat=null;a.money=0;b.money=0;
+   a.lastInitiatedSocialStamp=600;b.lastInitiatedSocialStamp=600;r.lastChatStamp=-1;
+   mutate();
+  };
+  const negatives=[
+   ['same seat claimed by both',()=>{b.cafeSeat=0}],
+   ['seat not yet assigned',()=>{b.cafeSeat=null}],
+   ['invalid seat number',()=>{b.cafeSeat=99}],
+   ['partner not seated yet (idle)',()=>{b.phaseState='idle'}],
+   ['partner still walking to the seat',()=>{b.phaseState='moving'}],
+   ['partner is working, not a guest',()=>{b.action='work'}],
+   ['seated claim but standing far from the seat',()=>{b.x=cafeSeats[1].x+200;b.y=cafeSeats[1].y+200}],
+  ];
+  for(const [label,mutate] of negatives){
+   setupPair(mutate);
+   const before=chats().length;
+   for(let i=0;i<5;i++)q.tickLife();
+   assert.equal(chats().length,before,'cafe chat fired without two valid occupied seats: '+label);
+  }
+  setupPair(()=>{});
+  const before=chats().length;
+  q.tickLife();
+  assert.equal(chats().length,before+1,'two guests in different valid cafe seats can talk');
+  assert(chats()[0].text.includes('喫茶店で少し話をした'));
+ }finally{Math.random=orig}
+});
+
 test('weekly support pays remittance and scholarship once per week',()=>{
  const q=loadModel(),p=q.chars[0];
  p.supportRemittance=true;p.supportRemittanceAmount=7000;p.supportScholarship=true;p.supportScholarshipAmount=5000;p.supportWeekKey=-1;
