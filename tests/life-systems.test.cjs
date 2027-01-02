@@ -6,7 +6,7 @@ const storage={};const b={console:{...console,warn:noop},Math,Date,Set,Map,WeakM
 function loadModel(){
  for(const key of Object.keys(storage))delete storage[key];
  vm.createContext(b);
- const exported='globalThis.qa={chars,addResident,buyFurniture,moveFurniture,canResidentUseFurniture,getFurniture:()=>furniture,furnitureCatalog,relationshipFor,evaluateRelationshipPromotions,relationshipThresholds,addDiary,residentDiaryHtml,startSocialVisit,tryReplanSocialVisit,cancelSocialVisit,PAINTED_WALK_SPOTS,paintedTownArt,householdForResident,parsePairInstruction,relationTypeStances,stanceToward,relationGainFactors,typeSceneFor,RELATION_TYPE_OPTIONS,tickLife,tryAutoTreat,completeWork,getTreat:()=>({by:sharedGoalTreatBy,mode:sharedGoalTreatMode}),setDay:v=>{calendarDay=v},getSharedGoal:()=>({goal:sharedGoal,pairId:sharedGoalPairId,kind:sharedGoalKind}),getCafeSeats:()=>CAFE_SEATS,getMemories:()=>memories,getRelationships:()=>relationships,setClock:(h,m)=>{hour=h;minute=m},getDiary:()=>diary};})();';
+ const exported='globalThis.qa={chars,addResident,buyFurniture,moveFurniture,canResidentUseFurniture,getFurniture:()=>furniture,furnitureCatalog,relationshipFor,evaluateRelationshipPromotions,relationshipThresholds,addDiary,residentDiaryHtml,startSocialVisit,tryReplanSocialVisit,cancelSocialVisit,PAINTED_WALK_SPOTS,paintedTownArt,householdForResident,parsePairInstruction,relationTypeStances,stanceToward,relationGainFactors,typeSceneFor,RELATION_TYPE_OPTIONS,tickLife,tryAutoTreat,availableBenchSeats,spot,chatClear,getCafeSeats:()=>CAFE_SEATS,completeWork,getTreat:()=>({by:sharedGoalTreatBy,mode:sharedGoalTreatMode}),setDay:v=>{calendarDay=v},getSharedGoal:()=>({goal:sharedGoal,pairId:sharedGoalPairId,kind:sharedGoalKind}),getCafeSeats:()=>CAFE_SEATS,getMemories:()=>memories,getRelationships:()=>relationships,setClock:(h,m)=>{hour=h;minute=m},getDiary:()=>diary};})();';
  vm.runInContext(src.replace(/\}\)\(\);\s*$/,exported),b);b.qa.paintedTownArt.complete=true;b.qa.paintedTownArt.naturalWidth=1122;b.qa.paintedTownArt.naturalHeight=1402;return b.qa;
 }
 const assert=require('assert').strict;let failures=0;
@@ -244,7 +244,9 @@ test('a meal instruction becomes a one-time cafe meal',()=>{
 test('proximity alone is not interaction: no gains, no shared-time log',()=>{
  const q=loadModel(),[a,b]=q.chars,r=q.relationshipFor(a,b);
  q.setClock(10,0);
- a.x=400;a.y=900;b.x=440;b.y=900;a.phaseState='staying';b.phaseState='staying';a.action='bench';b.action='bench';
+ const seats=[0,1].map(slot=>q.availableBenchSeats(0).find(s=>s.bench===0&&s.slot===slot));
+ assert(seats.every(Boolean));assert(q.chatClear({x:seats[0].x,y:seats[0].y,action:'bench',benchSeat:{bench:0,slot:0}},{x:seats[1].x,y:seats[1].y,action:'bench',benchSeat:{bench:0,slot:1}}));
+ a.x=seats[0].x;a.y=seats[0].y;b.x=seats[1].x;b.y=seats[1].y;a.phaseState='staying';b.phaseState='staying';a.action='bench';b.action='bench';a.benchSeat={bench:0,slot:0};b.benchSeat={bench:0,slot:1};a.money=0;b.money=0;
  a.lastInitiatedSocialStamp=600;b.lastInitiatedSocialStamp=600;r.lastChatStamp=-1;
  const snap={aff:r.affection,tru:r.trust,int:r.intimacy};
  const orig=Math.random;Math.random=()=>0.99;
@@ -259,11 +261,12 @@ test('proximity alone is not interaction: no gains, no shared-time log',()=>{
 test('nearby residents sometimes actually talk, and only then it counts',()=>{
  const q=loadModel(),[a,b]=q.chars,r=q.relationshipFor(a,b);
  q.setClock(10,0);
- const place=(actA,actB,dist)=>{a.x=400;a.y=900;b.x=400+dist;b.y=900;a.phaseState='staying';b.phaseState='staying';a.action=actA;b.action=actB;a.lastInitiatedSocialStamp=600;b.lastInitiatedSocialStamp=600;r.lastChatStamp=-1};
+ const benchSeats=[0,1].map(slot=>q.availableBenchSeats(0).find(s=>s.bench===0&&s.slot===slot)),cafeSeats=q.getCafeSeats();
+ const place=(actA,actB)=>{const pair=actA==='cafe'&&actB==='cafe'?cafeSeats:benchSeats;a.x=pair[0].x;a.y=pair[0].y;b.x=pair[1].x;b.y=pair[1].y;a.phaseState='staying';b.phaseState='staying';a.action=actA;b.action=actB;a.benchSeat=actA==='bench'?{bench:0,slot:0}:null;b.benchSeat=actB==='bench'?{bench:0,slot:1}:null;a.cafeSeat=actA==='cafe'?0:null;b.cafeSeat=actB==='cafe'?1:null;a.money=0;b.money=0;a.lastInitiatedSocialStamp=600;b.lastInitiatedSocialStamp=600;r.lastChatStamp=-1;assert(Math.hypot(a.x-b.x,a.y-b.y)<62||(actA==='cafe'&&actB==='cafe'),'seats are within speaking distance');assert(q.chatClear(a,b),'seats are conversation-clear')};
  const chats=()=>q.getDiary().filter(d=>d.text.startsWith(a.name+'と'+b.name+'が')&&(d.text.includes('話をした')||d.text.includes('近況を話した')||d.text.includes('言葉を交わした')));
  const orig=Math.random;Math.random=()=>0;
  try{
-  place('bench','bench',40);
+  place('bench','bench');
   const aff=r.affection;q.tickLife();
   assert.equal(chats().length,1,'a real chat is logged');
   assert(r.affection>aff,'the chat raises the relationship');
@@ -271,10 +274,10 @@ test('nearby residents sometimes actually talk, and only then it counts',()=>{
   for(let i=0;i<10;i++)q.tickLife();
   assert.equal(chats().length,1,'a pair does not chat again right away');
   assert.equal(r.affection,aff2,'no passive gains during the cooldown');
-  place('cafe','walk',50);q.tickLife();
+  place('cafe','walk');q.tickLife();
   assert.equal(chats().length,2);
   assert(!chats()[0].text.includes('喫茶店で'),'a place is only named when both are actually there');
-  place('cafe','cafe',50);q.tickLife();
+  place('cafe','cafe');q.tickLife();
   assert(chats()[0].text.includes('喫茶店で少し話をした'),'both at the cafe can talk about it');
  }finally{Math.random=orig}
 });
